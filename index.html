@@ -1124,6 +1124,33 @@
       }
       let draggerId = null;       // 正在抓我的人（真人）
       let lastDragMoveAt = 0;     // 最後一次收到拖曳移動的時間（逾時自動放下）
+      const lastGrabNoticeAt = new Map(); // 抓人提示防洗版：抓人者|被抓者 -> 上次提示時間
+      /* 是誰抓的提示：只在抓取開始（start）時提示一次；
+         被抓的是自己加跳 toast，被抓的是其他同事只進聊天紀錄；
+         自己抓別人／抓自己不提示，同一組人 5 秒內只提示一次 */
+      function notifyGrab(dragger, targetId, target) {
+        if (dragger === clientId || dragger === targetId) return;
+        const now = performance.now();
+        const key = dragger + "|" + targetId;
+        const lastNotice = lastGrabNoticeAt.get(key);
+        if (lastNotice !== undefined && now - lastNotice < 5000) return;
+        lastGrabNoticeAt.set(key, now);
+        if (lastGrabNoticeAt.size > 64) {
+          for (const [k, at] of lastGrabNoticeAt) {
+            if (now - at >= 5000) lastGrabNoticeAt.delete(k);
+          }
+        }
+        const grabberChar = remotes.get(dragger);
+        const grabberName = cleanNickname(grabberChar && grabberChar.name, 20) || "同事";
+        if (target === player) {
+          const text = "🖐️ " + grabberName + "把你拎起來了！";
+          addLog(null, text, "system");
+          showToast(text);
+        } else {
+          const targetName = cleanNickname(target.name, 20) || "同事";
+          addLog(null, "🖐️ " + grabberName + "把" + targetName + "拎起來了！", "system");
+        }
+      }
       function onRemoteDrag(payload) {
         if (!payload) return;
         const dragger = validId(payload.id);
@@ -1138,6 +1165,7 @@
         const flip = validFlip(payload.flip);
         if (payload.phase === "start") {
           if (x == null || y == null) return;
+          notifyGrab(dragger, targetId, target);
           if (target === player) { draggerId = dragger; lastDragMoveAt = performance.now(); }
           target.x = x; target.y = y;
           if (!target.dragged) startGrab(target, { remote: true });
@@ -3633,7 +3661,8 @@
           unlockRoom(false);
           return;
         }
-        const value = gateInput.value.trim();
+        // 正規化再比對：全形數字／字母轉半形，並移除所有空白（含全形空白、複製貼上多帶的換行）
+        const value = gateInput.value.normalize("NFKC").replace(/\s+/g, "");
         if (!value) { gateError.textContent = "請輸入通關密語。"; gateInput.focus(); return; }
         gateBtn.disabled = true;
         let ok = false;
