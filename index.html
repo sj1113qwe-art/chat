@@ -266,6 +266,32 @@
       }
       body.pip-body:not(.pip-dark) #pip-btn { box-shadow: 0 4px 14px rgba(31, 45, 55, 0.16); }
       body.pip-body .composer { border-radius: 14px; }
+      /* 浮動視窗精簡版：拿掉表情／快選列與打鬧列（含靜音），改顯示對話紀錄；
+         主頁面維持原樣，鍵盤 Z/X/C 在浮動視窗仍可打鬧（只是不顯示按鈕列） */
+      .pip-log-wrap { display: none; }
+      body.pip-body .quick-row,
+      body.pip-body .action-row,
+      body.pip-body .hint { display: none; }
+      body.pip-body .pip-log-wrap {
+        display: flex; flex-direction: column;
+        flex: 0 1 190px; min-height: 96px;
+        background: var(--panel); border: 1px solid var(--line);
+        border-radius: 14px; overflow: hidden;
+      }
+      .pip-log-head {
+        padding: 9px 12px 2px; font-size: 12px; font-weight: 900;
+        color: var(--ink-soft); letter-spacing: 0.08em;
+      }
+      #pip-log {
+        flex: 1; min-height: 0; overflow-y: auto;
+        padding: 6px 12px 12px;
+        display: flex; flex-direction: column; gap: 9px;
+        scroll-behavior: smooth;
+      }
+      #pip-log .msg .avatar { width: 26px; height: 26px; font-size: 12px; }
+      #pip-log .msg .text { font-size: 13.5px; padding: 7px 10px; }
+      body.pip-body .composer { gap: 8px; padding: 10px; }
+      body.pip-body #chat-input, body.pip-body #send-btn { height: 44px; }
       #toast {
         position: fixed; left: 50%; bottom: calc(22px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
         transform: translate(-50%, 16px); z-index: 10000;
@@ -540,7 +566,7 @@
       }
       @media (prefers-reduced-motion: reduce) {
         .msg { animation: none; }
-        #chat-log { scroll-behavior: auto; }
+        #chat-log, #pip-log { scroll-behavior: auto; }
       }
     </style>
   </head>
@@ -560,6 +586,11 @@
             </span>
           </div>
           <button id="boss-btn" title="老闆鍵：切換成試算表畫面（鍵盤按 ` 或 Esc，再按一次切回）" aria-label="老闆鍵，切換成試算表畫面">📊 老闆鍵 `</button>
+        </div>
+
+        <div class="pip-log-wrap">
+          <div class="pip-log-head">對話紀錄</div>
+          <div id="pip-log" aria-live="polite" aria-label="對話紀錄"></div>
         </div>
 
         <div class="composer">
@@ -1844,6 +1875,7 @@
 
       /* ---------- 聊天紀錄與說話 ---------- */
       const logEl = document.getElementById("chat-log");
+      const pipLogEl = document.getElementById("pip-log"); // 浮動視窗內的對話紀錄（主頁面隱藏）
       function addLog(c, text, kind) {
         const div = document.createElement("div");
         if (kind === "system") {
@@ -1865,6 +1897,12 @@
         logEl.appendChild(div);
         while (logEl.children.length > 90) logEl.removeChild(logEl.firstChild);
         logEl.scrollTop = logEl.scrollHeight;
+        // 同步一份到浮動視窗的對話紀錄；捲在底部附近（或自己送出）才自動捲到底，
+        // 往上翻舊訊息時不被新訊息拉走
+        const pipNearBottom = pipLogEl.scrollHeight - pipLogEl.scrollTop - pipLogEl.clientHeight < 90;
+        pipLogEl.appendChild(div.cloneNode(true));
+        while (pipLogEl.children.length > 90) pipLogEl.removeChild(pipLogEl.firstChild);
+        if (pipNearBottom || (c && c.isPlayer)) pipLogEl.scrollTop = pipLogEl.scrollHeight;
       }
       function say(c, text, opts) {
         opts = opts || {};
@@ -2420,7 +2458,7 @@
         }
         let win;
         try {
-          win = await window.documentPictureInPicture.requestWindow({ width: 420, height: 640 });
+          win = await window.documentPictureInPicture.requestWindow({ width: 420, height: 680 });
         } catch (e) {
           showToast("浮動視窗開啟失敗，可能是瀏覽器不支援或被封鎖；請用 Chrome 或 Edge 開啟這個頁面再試一次。");
           return;
@@ -2434,6 +2472,9 @@
         // 原頁面留一個占位說明，聊天室本體移入浮動視窗
         appEl.insertBefore(pipPlaceholder, sidebarEl);
         win.document.body.appendChild(stageCol);
+        // 對話紀錄先帶入目前的聊天歷史，再捲到最新一則
+        pipLogEl.innerHTML = logEl.innerHTML;
+        win.requestAnimationFrame(() => { pipLogEl.scrollTop = pipLogEl.scrollHeight; });
         updatePipLabels();
         win.addEventListener("keydown", onKeyDown);
         win.addEventListener("keyup", onKeyUp);
