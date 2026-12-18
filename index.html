@@ -576,7 +576,7 @@
         <div class="stage-card" id="stage-card">
           <canvas id="scene" aria-label="2.5D 房間，點地板讓小人物走過去，按住人物可以抓取拖放到任何地方"></canvas>
           <div class="hud">
-            <span class="pill"><span class="dot"></span><span id="online-count">在線 4 人</span></span>
+            <span class="pill"><span class="dot" id="online-dot"></span><span id="online-count">連線中…</span></span>
             <span class="hud-right">
               <span class="pill hint" id="hint">點地板走過去 · 按住人物抓起來亂放 · 按 ` 老闆鍵</span>
               <span class="hud-btns">
@@ -628,7 +628,7 @@
       <aside class="sidebar">
         <div class="side-head">
           <h1>客廳</h1>
-          <span class="badge">預覽版</span>
+          <span class="badge" id="net-badge">連線中…</span>
           <span class="spacer"></span>
           <button id="customize-toggle" aria-expanded="false">我的造型</button>
         </div>
@@ -793,30 +793,332 @@
       </div>
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
     <script>
       "use strict";
       /* =====================================================================
-         2.5D 房間聊天室（預覽版）
+         2.5D 房間聊天室（Supabase 即時多人版）
          - 等距（isometric）房間：Canvas 繪製家具與 Q 版小人物，深度排序遮擋
          - 點地板走過去（A* 尋路繞家具）、WASD / 方向鍵也能走
          - 說話時對話框跳在人物頭上，下方同步聊天紀錄
-         - 房間裡的另外三位是電腦小人物，會走動、聊天、回你的話
-
-         ===== 之後接 Firebase 即時多人的接點 =====
-         把下面 Net 物件的 no-op 換成 Firebase Realtime Database：
-           Net.sendMove(x, y)   -> db.ref("rooms/main/presence/" + uid).update({ x, y, name, outfit, hair })
-           Net.sendMessage(t)   -> db.ref("rooms/main/messages").push({ uid, text: t, ts: Date.now() })
-           Net.join()           -> presence 寫入自己 + onDisconnect().remove()
-                                   訂閱 presence：遠端玩家加入 characters 陣列（isPlayer=false）
-                                   訂閱 messages：收到訊息就對該玩家呼叫 say(char, text)
-         免費 Spark 方案同時在線 100 人、1GB 儲存，朋友聊天綽綽有餘。
+         - 真人即時多人（Supabase 免費方案）：
+             訊息存 messages 表，進房載入最近 100 則歷史，postgres_changes 即時推送
+             Presence 同步在場人物（暱稱／造型／狀態／位置），離開自動消失
+             Broadcast 同步移動、打鬧（Z/X/C）與抓取拖曳
+         - 連不上時自動退回單人模式：三位電腦小人物陪聊，功能照常
+         - Publishable key 是公開金鑰（受 RLS 保護），可寫在前端；切勿放 secret key
          ===================================================================== */
+      const SUPABASE_URL = "https://uqqkmgrmylwvvtmvyysg.supabase.co";
+      const SUPABASE_KEY = "sb_publishable_86tMogU7Mp1l7V-tQBHDiQ_r09fBgEc";
+      const clientId = (window.crypto && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : "c" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
+      let baseName = "小明";          // 使用者輸入的暱稱（重複時顯示名自動加尾碼）
+      let nameSince = Date.now();     // 目前暱稱的使用起始時間（決定誰保留原名）
+      const EMOTE_FX = { "👋": ["👋", "✨"], "❤️": ["❤️", "💛", "🧡"], "😂": ["😂", "✨"], "👍": ["👍", "⭐"], "🎵": ["🎵", "🎶"] };
+
+      function setNetStatus(state) {
+        const badge = document.getElementById("net-badge");
+        const dot = document.getElementById("online-dot");
+        if (state === "online") {
+          badge.textContent = "即時多人";
+          badge.style.background = "#cdeeda"; badge.style.color = "#14663f";
+          dot.style.background = "#5fd68a";
+        } else if (state === "offline") {
+          badge.textContent = "單人模式";
+          badge.style.background = ""; badge.style.color = "";
+          dot.style.background = "#e8a13a";
+        } else {
+          badge.textContent = "連線中…";
+          dot.style.background = "#e8d44d";
+        }
+        if (typeof renderPresence === "function") renderPresence();
+      }
+
       const Net = {
-        join() {},
-        sendMove(x, y) {},
-        sendMessage(text) {},
-        sendStatus(status) {},
+        connected: false,
+        connecting: true,
+        client: null,
+        channel: null,
+        seenMsgIds: new Set(),
+        historyReady: false,
+        pendingLive: [],
+        initialSyncDone: false,
+        lastTrackAt: 0,
+        trackTimer: 0,
+
+        profilePayload() {
+          return {
+            id: clientId, name: player.name, baseName, nameSince,
+            outfit: player.outfit, pants: player.pants, hair: player.hair,
+            hairColor: player.hairColor, skin: player.skin,
+            status: player.status, x: player.x, y: player.y, z: player.zTarget,
+            flip: player.flip, back: player.back,
+          };
+        },
+        track() {
+          if (!this.connected || !this.channel) return;
+          this.lastTrackAt = performance.now();
+          this.channel.track(this.profilePayload());
+        },
+        profileChanged() {
+          clearTimeout(this.trackTimer);
+          this.trackTimer = setTimeout(() => this.track(), 350);
+        },
+        broadcast(event, payload) {
+          if (!this.connected || !this.channel) return;
+          this.channel.send({ type: "broadcast", event, payload });
+        },
+        sendMove() {
+          this.broadcast("move", {
+            id: clientId, x: player.x, y: player.y, z: player.zTarget,
+            flip: player.flip, back: player.back, moving: player.moving,
+          });
+        },
+        sendStatus() { this.track(); },
+        sendAction(targetId, type) {
+          this.broadcast("action", { id: clientId, targetId, type });
+        },
+        sendDrag(targetId, phase, c) {
+          this.broadcast("drag", {
+            id: clientId, targetId, phase,
+            x: c.x, y: c.y, z: c.z, zTarget: c.zTarget, flip: c.flip,
+          });
+        },
+        async sendMessage(text) {
+          if (!this.connected || !this.client) return;
+          try {
+            const { data, error } = await this.client
+              .from("messages")
+              .insert({ nickname: player.name, text })
+              .select()
+              .single();
+            if (error) throw error;
+            onRemoteMessage(data); // 與即時推送去重，只顯示一次
+          } catch (e) {
+            addLog(player, text);
+            showToast("訊息送出失敗，網路可能中斷了；這則只顯示在你的畫面。");
+          }
+        },
+        async loadHistory() {
+          try {
+            const { data, error } = await this.client
+              .from("messages")
+              .select("*")
+              .order("created_at", { ascending: false })
+              .limit(100);
+            if (error) throw error;
+            const rows = (data || []).slice().reverse();
+            let added = 0;
+            for (const row of rows) {
+              if (this.seenMsgIds.has(row.id)) continue;
+              this.seenMsgIds.add(row.id);
+              renderHistoryMessage(row);
+              added++;
+            }
+            if (!this.historyReady && added) {
+              addLog(null, "已載入最近 " + added + " 則聊天歷史", "system");
+            }
+          } catch (e) {
+            if (!this.historyReady) addLog(null, "聊天歷史載入失敗，先以即時訊息為主", "system");
+          }
+          this.historyReady = true;
+          const pending = this.pendingLive.splice(0).sort((a, b) => a.id - b.id);
+          for (const row of pending) onRemoteMessage(row);
+        },
+        join() {
+          if (!window.supabase) {
+            this.connecting = false;
+            setNetStatus("offline");
+            addLog(null, "即時連線元件載入失敗，先以單人模式陪你聊天", "system");
+            return;
+          }
+          try {
+            this.client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+              auth: { persistSession: false },
+            });
+            this.channel = this.client.channel("office-chatroom", {
+              config: { presence: { key: clientId }, broadcast: { self: false } },
+            });
+            this.channel
+              .on("postgres_changes",
+                { event: "INSERT", schema: "public", table: "messages" },
+                (payload) => onRemoteMessage(payload.new))
+              .on("presence", { event: "sync" }, () => onPresenceSync())
+              .on("broadcast", { event: "move" }, ({ payload }) => onRemoteMove(payload))
+              .on("broadcast", { event: "action" }, ({ payload }) => onRemoteAction(payload))
+              .on("broadcast", { event: "drag" }, ({ payload }) => onRemoteDrag(payload))
+              .on("broadcast", { event: "fx" }, ({ payload }) => onRemoteFx(payload))
+              .subscribe(async (status) => {
+                if (status === "SUBSCRIBED") {
+                  const wasConnected = this.connected;
+                  this.connected = true;
+                  this.connecting = false;
+                  setNetStatus("online");
+                  await this.channel.track(this.profilePayload());
+                  this.lastTrackAt = performance.now();
+                  if (!wasConnected) {
+                    addLog(null, "已連上即時多人，把連結分享給同事就能一起進房間", "system");
+                  }
+                  this.loadHistory();
+                } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+                  if (this.connected) {
+                    addLog(null, "即時連線中斷，先切回單人模式（背景會自動重連）", "system");
+                  }
+                  this.connected = false;
+                  this.connecting = false;
+                  setNetStatus("offline");
+                }
+              });
+            // 太久連不上先顯示單人模式，背景仍會繼續重試，連上自動切回
+            setTimeout(() => { if (!this.connected) { this.connecting = false; setNetStatus("offline"); } }, 9000);
+            window.addEventListener("offline", () => setNetStatus("offline"));
+            window.addEventListener("online", () => { if (this.connected) setNetStatus("online"); });
+          } catch (e) {
+            setNetStatus("offline");
+            addLog(null, "即時連線啟動失敗，先以單人模式陪你聊天", "system");
+          }
+        },
       };
+
+      /* 依暱稱找在場人物（訊息對話框跳在發送者頭上用） */
+      function charByName(name) {
+        return characters.find((c) => c.name === name) || null;
+      }
+      function pseudoChar(nickname) {
+        let h = 0;
+        for (const ch of String(nickname || "?")) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+        const colors = ["#31907f", "#e08a4c", "#5f87b0", "#c97b9a", "#d9a441", "#8a6ba8", "#c45a4e"];
+        return { name: nickname || "訪客", outfit: colors[h % colors.length], status: "online", isPlayer: false };
+      }
+      function renderHistoryMessage(row) {
+        const c = charByName(row.nickname) ||
+          (row.nickname === player.name ? player : pseudoChar(row.nickname));
+        addLog(c, row.text, undefined, { time: row.created_at });
+      }
+      function onRemoteMessage(row) {
+        if (!row || row.id == null) return;
+        if (!Net.historyReady) { Net.pendingLive.push(row); return; }
+        if (Net.seenMsgIds.has(row.id)) return;
+        Net.seenMsgIds.add(row.id);
+        const c = charByName(row.nickname);
+        if (c) {
+          c.back = false;
+          say(c, row.text, { silent: true, local: true }); // 對話框跳在發送者頭上
+          addLog(c, row.text, undefined, { time: row.created_at });
+        } else {
+          addLog(pseudoChar(row.nickname), row.text, undefined, { time: row.created_at });
+        }
+      }
+      function onRemoteFx(payload) {
+        const c = remotes.get(payload.id);
+        if (c) spawnParticles(c, EMOTE_FX[payload.emote] || ["✨"], 7);
+      }
+      function onRemoteMove(payload) {
+        const c = remotes.get(payload.id);
+        if (!c || c.dragged) return;
+        c.tx = payload.x; c.ty = payload.y;
+        if (payload.z != null && !c.dragged) c.zTarget = payload.z;
+        if (payload.flip) c.flip = payload.flip;
+        c.back = !!payload.back;
+      }
+      function onRemoteAction(payload) {
+        const attacker = remotes.get(payload.id);
+        const target = payload.targetId === clientId ? player
+          : remotes.get(payload.targetId) || npcs.find((n) => n.id === payload.targetId);
+        if (attacker && target && !attacker.dragged) {
+          executeAction(attacker, target, payload.type, { remote: true });
+        }
+      }
+      let draggerId = null;       // 正在抓我的人（真人）
+      let lastDragMoveAt = 0;     // 最後一次收到拖曳移動的時間（逾時自動放下）
+      function onRemoteDrag(payload) {
+        const target = payload.targetId === clientId ? player
+          : remotes.get(payload.targetId) || npcs.find((n) => n.id === payload.targetId);
+        if (!target) return;
+        if (payload.phase === "start") {
+          if (target === player) { draggerId = payload.id; lastDragMoveAt = performance.now(); }
+          target.x = payload.x; target.y = payload.y;
+          if (!target.dragged) startGrab(target, { remote: true });
+        } else if (payload.phase === "move") {
+          if (target === player) lastDragMoveAt = performance.now();
+          if (!target.dragged) startGrab(target, { remote: true });
+          target.x = payload.x; target.y = payload.y;
+          target.z = payload.z; target.zTarget = payload.z;
+          if (payload.flip) target.flip = payload.flip;
+        } else if (payload.phase === "end") {
+          target.x = payload.x; target.y = payload.y;
+          if (target === player) draggerId = null;
+          if (target.dragged) endGrab(target, { remote: true });
+        }
+      }
+      /* Presence 同步：真人進出、造型／狀態更新、暱稱重複自動加尾碼 */
+      function onPresenceSync() {
+        const state = Net.channel.presenceState();
+        const entries = [];
+        for (const key of Object.keys(state)) {
+          const metas = state[key];
+          if (metas && metas.length) entries.push(metas[metas.length - 1]);
+        }
+        // 暱稱重複：最早使用的人保留原名，其他人依序加尾碼 2、3…
+        const sameName = entries
+          .filter((e) => (e.baseName || e.name) === baseName)
+          .sort((a, b) => (a.nameSince || 0) - (b.nameSince || 0) || String(a.id).localeCompare(String(b.id)));
+        const myIndex = sameName.findIndex((e) => e.id === clientId);
+        if (myIndex >= 0) {
+          const desired = myIndex === 0 ? baseName : baseName + (myIndex + 1);
+          if (player.name !== desired) {
+            player.name = desired;
+            renderPresence();
+            Net.track();
+          }
+        }
+        const seen = new Set();
+        for (const e of entries) {
+          if (!e.id || e.id === clientId) continue;
+          seen.add(e.id);
+          let c = remotes.get(e.id);
+          if (!c) {
+            c = makeChar({
+              id: e.id, remote: true,
+              name: e.name || "訪客",
+              x: e.x != null ? e.x : 5, y: e.y != null ? e.y : 6,
+              outfit: e.outfit || "#5f87b0", pants: e.pants || "#37424e",
+              hair: e.hair || "short", hairColor: e.hairColor || "#3a2e28",
+              skin: e.skin || "#ffd9b8", status: e.status || "online",
+            });
+            c.tx = c.x; c.ty = c.y;
+            c.z = e.z || 0; c.zTarget = e.z || 0;
+            remotes.set(e.id, c);
+            if (Net.initialSyncDone) addLog(null, c.name + " 走進了客廳 👋", "system");
+          } else {
+            const oldName = c.name, oldStatus = c.status;
+            c.name = e.name || c.name;
+            c.outfit = e.outfit || c.outfit; c.pants = e.pants || c.pants;
+            c.hair = e.hair || c.hair; c.hairColor = e.hairColor || c.hairColor;
+            c.skin = e.skin || c.skin; c.status = e.status || c.status;
+            if (!c.dragged && e.x != null && Math.hypot(e.x - c.x, e.y - c.y) > 2.2) {
+              c.x = e.x; c.y = e.y; c.tx = e.x; c.ty = e.y; // 位置差太多直接校正
+            }
+            if (Net.initialSyncDone && oldStatus !== c.status) {
+              const st = STATUSES[c.status] || STATUSES.online;
+              addLog(null, c.name + " 切換為「" + st.icon + " " + st.label + "」", "system");
+            }
+            if (Net.initialSyncDone && oldName !== c.name) {
+              addLog(null, oldName + " 改名為 " + c.name, "system");
+            }
+          }
+        }
+        for (const [id, c] of [...remotes]) {
+          if (seen.has(id)) continue;
+          remotes.delete(id);
+          if (press && press.char === c) cancelPress();
+          if (draggerId === id && player.dragged) { draggerId = null; endGrab(player, { remote: true }); }
+          if (Net.initialSyncDone) addLog(null, c.name + " 離開了客廳", "system");
+        }
+        Net.initialSyncDone = true;
+        syncCharacters();
+      }
 
       /* ---------- 狀態（在線／忙碌／開會中／午休／勿擾） ---------- */
       const STATUSES = {
@@ -1606,6 +1908,15 @@
         makeChar({ id: "n3", name: "米米", x: 2.2, y: 8.3, status: "lunch", outfit: "#c97b9a", pants: "#6b4a5a", hair: "long", hairColor: "#4a2f28", skin: "#ffe9d2" }),
       ];
       const characters = [player, ...npcs];
+      const remotes = new Map(); // 真人玩家：clientId -> 人物
+      /* 有真人在場時電腦小人物退場（避免混淆）；只剩自己時回來陪聊 */
+      function syncCharacters() {
+        characters.length = 0;
+        characters.push(player);
+        if (!remotes.size) characters.push(...npcs);
+        characters.push(...remotes.values());
+        renderPresence();
+      }
 
       /* ---------- 抓取拖放：可站立的家具表面 ----------
          把人物丟到沙發／茶几／書櫃頂等家具上會站在上面（z = 表面高度），
@@ -1977,7 +2288,7 @@
       /* ---------- 聊天紀錄與說話 ---------- */
       const logEl = document.getElementById("chat-log");
       const pipLogEl = document.getElementById("pip-log"); // 浮動視窗內的對話紀錄（主頁面隱藏）
-      function addLog(c, text, kind) {
+      function addLog(c, text, kind, opts) {
         const div = document.createElement("div");
         if (kind === "system") {
           div.className = "msg system";
@@ -1985,7 +2296,7 @@
           div.querySelector(".text").textContent = text;
         } else {
           div.className = "msg" + (c.isPlayer ? " own" : "");
-          const time = new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
+          const time = new Date((opts && opts.time) || Date.now()).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
           div.innerHTML =
             '<span class="avatar"></span><div><div class="meta"><b></b> · ' + time + '</div><span class="text"></span></div>';
           const av = div.querySelector(".avatar");
@@ -1996,20 +2307,20 @@
           div.querySelector(".text").textContent = text;
         }
         logEl.appendChild(div);
-        while (logEl.children.length > 90) logEl.removeChild(logEl.firstChild);
+        while (logEl.children.length > 130) logEl.removeChild(logEl.firstChild);
         logEl.scrollTop = logEl.scrollHeight;
         // 同步一份到浮動視窗的對話紀錄；捲在底部附近（或自己送出）才自動捲到底，
         // 往上翻舊訊息時不被新訊息拉走
         const pipNearBottom = pipLogEl.scrollHeight - pipLogEl.scrollTop - pipLogEl.clientHeight < 90;
         pipLogEl.appendChild(div.cloneNode(true));
-        while (pipLogEl.children.length > 90) pipLogEl.removeChild(pipLogEl.firstChild);
+        while (pipLogEl.children.length > 130) pipLogEl.removeChild(pipLogEl.firstChild);
         if (pipNearBottom || (c && c.isPlayer)) pipLogEl.scrollTop = pipLogEl.scrollHeight;
       }
       function say(c, text, opts) {
         opts = opts || {};
         const now = performance.now();
         c.bubble = { text, shownAt: now, until: now + clamp(2600 + text.length * 130, 3000, 7200) };
-        if (!opts.silent) addLog(c, text);
+        if (!opts.silent && !(c.isPlayer && !opts.local && Net.connected)) addLog(c, text);
         if (c.isPlayer && !opts.local) Net.sendMessage(text);
       }
 
@@ -2054,7 +2365,7 @@
         c.back = false;
       }
       function npcReplyTo(text) {
-        if (replyPending) return;
+        if (replyPending || remotes.size) return;
         // 優先找能聊天的人（在線 > 午休 > 忙碌）；全員開會／勿擾時才由其中一位回狀態訊息
         const available = npcs.filter(c => c.status === "online" || c.status === "lunch" || c.status === "busy");
         if (!available.length) {
@@ -2129,6 +2440,17 @@
           const decay = Math.pow(0.0015, dt);
           c.knockVx *= decay; c.knockVy *= decay;
           if (Math.hypot(c.knockVx, c.knockVy) < 0.08) { c.knockVx = 0; c.knockVy = 0; }
+        }
+        // 真人玩家：位置由對方廣播驅動，平滑插值過去
+        if (c.remote) {
+          if (!c.dragged && c.tx != null) {
+            const dx = c.tx - c.x, dy = c.ty - c.y;
+            const k = 1 - Math.exp(-dt * 14);
+            c.x += dx * k; c.y += dy * k;
+            c.moving = Math.hypot(dx, dy) > 0.04;
+          } else c.moving = false;
+          if (c.moving) c.phase += dt * 11;
+          return;
         }
         // 跌倒中不能走
         if (c.fallAt && performance.now() - c.fallAt < 1100) { c.moving = false; return; }
@@ -2217,7 +2539,7 @@
         rafWin = w;
         rafId = rafWin.requestAnimationFrame(frame);
       }
-      let lastTs = 0, lastMoveSent = 0, lastSentPos = [0, 0];
+      let lastTs = 0, lastMoveSent = 0, lastSentPos = "";
       function frame() {
         rafId = rafWin.requestAnimationFrame(frame);
         const ts = performance.now();
@@ -2225,7 +2547,7 @@
         lastTs = ts;
         const t = ts / 1000;
 
-        for (const c of npcs) npcBrain(c, ts);
+        if (!remotes.size) for (const c of npcs) npcBrain(c, ts);
         for (const c of characters) updatePending(c, ts);
         for (const c of characters) updateChar(c, dt, t);
         // 被拎著掙扎時不時冒汗滴
@@ -2239,7 +2561,7 @@
         for (let i = 0; i < characters.length; i++) {
           for (let j = i + 1; j < characters.length; j++) {
             const a = characters[i], b = characters[j];
-            if (a.dragged || b.dragged || a.z > 4 || b.z > 4) continue;
+            if (a.dragged || b.dragged || a.z > 4 || b.z > 4 || a.remote || b.remote) continue;
             const dx = b.x - a.x, dy = b.y - a.y;
             const dist = Math.hypot(dx, dy);
             if (dist > 0.001 && dist < 0.62) {
@@ -2252,11 +2574,18 @@
             }
           }
         }
-        // 玩家位置同步（預覽版 no-op，接 Firebase 時在此送出）
-        if (ts - lastMoveSent > 120 &&
-            (Math.abs(player.x - lastSentPos[0]) > 0.02 || Math.abs(player.y - lastSentPos[1]) > 0.02)) {
-          lastMoveSent = ts; lastSentPos = [player.x, player.y];
-          Net.sendMove(player.x, player.y);
+        // 玩家位置即時同步（節流 120ms；被真人拎著時由對方廣播，不重複送）
+        const moveState = [player.x, player.y, player.zTarget, player.flip, player.back, player.moving].join(",");
+        if (Net.connected && !player.draggedByRemote && ts - lastMoveSent > 120 && moveState !== lastSentPos) {
+          lastMoveSent = ts; lastSentPos = moveState;
+          Net.sendMove();
+        }
+        // 定期把最新位置寫進 Presence，新進來的人才看得到正確位置
+        if (Net.connected && ts - Net.lastTrackAt > 6000) Net.track();
+        // 被真人拎著但對方沒動靜（斷線等）：逾時自動放下
+        if (player.draggedByRemote && ts - lastDragMoveAt > 3500) {
+          draggerId = null;
+          endGrab(player, { remote: true });
         }
 
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2679,6 +3008,7 @@
           spawnParticles(c, ["👋", "✨"], 4);
           return;
         }
+        if (c.remote) { spawnParticles(c, ["👋", "✨"], 4); return; }
         c.back = false;
         c.flip = player.x >= c.x ? 1 : -1;
         if (c.status === "online") {
@@ -2688,8 +3018,11 @@
           say(c, pick(statusReplyLines[c.status]));
         }
       }
-      function startGrab(c) {
+      function startGrab(c, opts) {
+        opts = opts || {};
         c.dragged = true;
+        c.draggedByMe = !opts.remote;
+        c.draggedByRemote = !!opts.remote;
         c.path = []; c.pending = null;
         c.knockVx = 0; c.knockVy = 0;
         c.fallAt = 0; c.moving = false; c.back = false; c.zVel = 0;
@@ -2701,9 +3034,14 @@
         say(c, pick(c.isPlayer ? grabLines.player : grabLines.npc), { silent: true, local: true });
         spawnParticles(c, ["💦", "✨"], 5, visualZ(c) + 88);
         hintEl.classList.add("gone");
+        if (c.draggedByMe) Net.sendDrag(c.isPlayer ? clientId : c.id, "start", c);
       }
-      function endGrab(c) {
+      function endGrab(c, opts) {
+        opts = opts || {};
+        const wasMine = c.draggedByMe;
         c.dragged = false;
+        c.draggedByMe = false;
+        c.draggedByRemote = false;
         c.knockVx = 0; c.knockVy = 0;
         canvas.style.cursor = "";
         const surf = surfaceAt(c.x, c.y);
@@ -2718,11 +3056,15 @@
           c.z = surf.z + 38; // 從拎著的高度掉下來，落地彈跳
         }
         c.zVel = 0;
+        if (wasMine) Net.sendDrag(c.isPlayer ? clientId : c.id, "end", c);
+        if (c.isPlayer) Net.track(); // 新位置寫進 Presence
         // 落地後講一句（被抓去站家具上特別有戲）
         delay(() => {
           if (c.dragged || bossMode) return;
           if (c.isPlayer) {
             if (Math.random() < 0.7) say(c, pick(landLines.player), { silent: true, local: true });
+          } else if (c.remote) {
+            say(c, pick(slid ? landLines.slid : landLines.floor), { silent: true, local: true });
           } else if (slid) {
             say(c, pick(landLines.slid));
           } else if (surf && surf.name) {
@@ -2792,6 +3134,11 @@
         c.zTarget = c.z;
         if (Math.abs(px - press.lastX) > 2) c.flip = px > press.lastX ? 1 : -1;
         press.lastX = px;
+        const nowMs = performance.now();
+        if (nowMs - (press.lastDragSent || 0) > 55) {
+          press.lastDragSent = nowMs;
+          Net.sendDrag(c.isPlayer ? clientId : c.id, "move", c);
+        }
       });
       function releasePress(ev, cancelled) {
         if (!press || ev.pointerId !== press.id) return;
@@ -2952,8 +3299,9 @@
           chaseStep(c, now);
         }
       }
-      function executeAction(attacker, target, type) {
+      function executeAction(attacker, target, type, opts) {
         const now = performance.now();
+        if (attacker.isPlayer && !(opts && opts.remote)) Net.sendAction(target.id, type);
         attacker.actionCd = now + 650;
         attacker.action = { type, at: now, target };
         attacker.back = false;
@@ -2996,6 +3344,8 @@
         // 被打的反應台詞
         if (target.isPlayer) {
           say(target, pick(playerProtestLines[type]), { silent: true, local: true });
+        } else if (target.remote) {
+          say(target, pick(protestLines[type]), { silent: true, local: true });
         } else {
           let line = pick(protestLines[type]);
           if (target.status === "meeting") line = "開會中還打我？！🎧";
@@ -3071,8 +3421,8 @@
         if (btn.dataset.emote) {
           const emote = btn.dataset.emote;
           playerSay(emote);
-          const map = { "👋": ["👋", "✨"], "❤️": ["❤️", "💛", "🧡"], "😂": ["😂", "✨"], "👍": ["👍", "⭐"], "🎵": ["🎵", "🎶"] };
-          spawnParticles(player, map[emote] || ["✨"], 7);
+          spawnParticles(player, EMOTE_FX[emote] || ["✨"], 7);
+          Net.broadcast("fx", { id: clientId, emote });
         } else if (btn.dataset.phrase) {
           playerSay(btn.dataset.phrase);
         }
@@ -3100,7 +3450,9 @@
           span.querySelector(".slab").textContent = st.label;
           presenceEl.appendChild(span);
         }
-        document.getElementById("online-count").textContent = "在線 " + characters.length + " 人";
+        document.getElementById("online-count").textContent = Net.connected
+          ? "在線 " + (1 + remotes.size) + " 人"
+          : Net.connecting ? "連線中…" : "單人模式";
       }
 
       /* ---------- 我的狀態切換 ---------- */
@@ -3145,6 +3497,7 @@
             set(color);
             el.querySelectorAll(".swatch").forEach(s => s.classList.toggle("sel", s === b));
             renderPresence();
+            Net.profileChanged();
           });
           el.appendChild(b);
         });
@@ -3163,11 +3516,15 @@
         if (!btn) return;
         player.hair = btn.dataset.hair;
         document.querySelectorAll("#hair-seg button").forEach(b => b.classList.toggle("sel", b === btn));
+        Net.profileChanged();
       });
       const nameInput = document.getElementById("name-input");
       nameInput.addEventListener("input", () => {
-        player.name = nameInput.value.trim() || "小明";
+        baseName = nameInput.value.trim() || "小明";
+        player.name = baseName; // 若與在場真人重複，Presence 同步時自動加尾碼
+        nameSince = Date.now();
         renderPresence();
+        Net.profileChanged();
       });
       const customizeEl = document.getElementById("customize");
       const customizeToggle = document.getElementById("customize-toggle");
@@ -3181,15 +3538,15 @@
 
       /* ---------- 開場 ---------- */
       renderPresence();
+      addLog(null, "你走進了客廳，正在連上即時多人…（連不上會自動切單人模式，電腦小人物陪聊）", "system");
       Net.join();
-      addLog(null, "你走進了客廳，房間裡有三位電腦小人物陪你聊天", "system");
       addLog(null, "小提示：按住任何人物可以抓起來亂放（丟沙發、茶几上也可以站）；下方可切換你的狀態；Z 巴頭、X 踹腳、C 丟大便（打鬧）；按「🪟 浮動視窗」可把聊天室浮在最上層；按鍵盤 ` 或 Esc 是老闆鍵，瞬間變試算表，再按一次切回", "system");
       npcs.forEach((c, i) => {
         c.nextTalk = performance.now() + 14000 + i * 9000;
         c.nextStatus = performance.now() + 50000 + i * 27000;
       });
-      setTimeout(() => say(npcs[0], "嗨！點地板就可以走過來喔 👋"), 900);
-      setTimeout(() => say(npcs[2], "打字送出，對話框會跳在你頭上"), 3400);
+      setTimeout(() => { if (!remotes.size) say(npcs[0], "嗨！點地板就可以走過來喔 👋"); }, 900);
+      setTimeout(() => { if (!remotes.size) say(npcs[2], "打字送出，對話框會跳在你頭上"); }, 3400);
       rafId = rafWin.requestAnimationFrame(frame);
     </script>
   </body>
