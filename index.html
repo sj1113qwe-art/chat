@@ -167,6 +167,22 @@
       }
       #pip-btn:hover { filter: brightness(1.08); }
       #pip-btn:active { transform: scale(0.95); }
+      /* 主頁面直接縮小：不用先開浮動視窗，一步到位收成小列。
+         白底深字膠囊與主色「浮動視窗」區分，舞台深底上兩顆都醒目；
+         只在主頁面顯示，進浮動視窗後隱藏（那裡有自己的縮小鈕，不重複） */
+      #pip-min-direct-btn {
+        pointer-events: auto;
+        min-height: 38px; padding: 7px 15px; border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.55);
+        background: rgba(255, 255, 255, 0.94); color: #173b37;
+        font-size: 13.5px; font-weight: 900; letter-spacing: 0.02em;
+        white-space: nowrap;
+        box-shadow: 0 6px 18px rgba(5, 25, 22, 0.35);
+        transition: transform 0.12s ease, filter 0.12s ease;
+      }
+      #pip-min-direct-btn:hover { filter: brightness(1.05); }
+      #pip-min-direct-btn:active { transform: scale(0.95); }
+      body.pip-body #pip-min-direct-btn { display: none; }
       .pip-placeholder {
         border: 2px dashed var(--line); border-radius: 22px;
         background: var(--panel); color: var(--ink-soft);
@@ -806,6 +822,7 @@
               <span class="hud-btns">
                 <button id="pip-min-btn" title="縮小視窗" aria-label="縮小浮動視窗">縮小視窗</button>
                 <button id="pip-theme-btn" title="切換深色" aria-label="切換浮動視窗深色">🌙</button>
+                <button id="pip-min-direct-btn" title="直接縮小成一條小列，有新訊息會提醒（Chrome / Edge）" aria-label="直接縮小視窗成小列">縮小視窗</button>
                 <button id="pip-btn" title="把聊天室開成浮在最上層的小視窗（Chrome / Edge）">🪟 浮動視窗</button>
               </span>
             </span>
@@ -3506,6 +3523,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       const stageCol = document.querySelector(".stage-col");
       const sidebarEl = document.querySelector(".sidebar");
       const pipBtn = document.getElementById("pip-btn");
+      const pipMinDirectBtn = document.getElementById("pip-min-direct-btn");
       const pipThemeBtn = document.getElementById("pip-theme-btn");
       const bossBtn = document.getElementById("boss-btn");
       /* 浮動視窗深淺色切換：按鈕只在浮動視窗內顯示（CSS 控制），選擇存 localStorage */
@@ -3664,26 +3682,38 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       pipMiniBar.addEventListener("keydown", (ev) => {
         if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); expandPip(); }
       });
-      async function openPip() {
+      /* startMinimized：主頁面「縮小視窗」一步到位，開啟 PiP 直接收成小列，
+         不用先開完整浮動視窗再按縮小。高度直接用小列高度（含未讀預覽空間），
+         展開時還原成正常浮動視窗預設尺寸 */
+      const PIP_DEFAULT_W = 420, PIP_DEFAULT_H = 680, PIP_MINI_H = 110;
+      async function openPip(startMinimized) {
         if (!unlocked) { showToast("請先輸入通關密語。"); return; }
-        if (pipWindow) { pipWindow.focus(); return; }
+        if (pipWindow) {
+          pipWindow.focus();
+          if (startMinimized) minimizePip();
+          return;
+        }
         if (!("documentPictureInPicture" in window)) {
           showToast("這個瀏覽器不支援浮動視窗，請用 Chrome 或 Edge 開啟這個頁面再試一次。");
           return;
         }
         let win;
         try {
-          win = await window.documentPictureInPicture.requestWindow({ width: 420, height: 680 });
+          win = await window.documentPictureInPicture.requestWindow({
+            width: PIP_DEFAULT_W,
+            height: startMinimized ? PIP_MINI_H : PIP_DEFAULT_H,
+          });
         } catch (e) {
           showToast("浮動視窗開啟失敗，可能是瀏覽器不支援或被封鎖；請用 Chrome 或 Edge 開啟這個頁面再試一次。");
           return;
         }
         pipWindow = win;
-        pipMinimized = false; pipSizeBeforeMin = null; // 每次開浮動視窗都是完整畫面
+        pipMinimized = !!startMinimized;
+        pipSizeBeforeMin = startMinimized ? { w: PIP_DEFAULT_W, h: PIP_DEFAULT_H } : null;
         win.document.documentElement.lang = "zh-Hant";
         win.document.title = onlineTitle(); // 小聊聊 (N)，未連線只「小聊聊」
         copyStylesTo(win.document);
-        win.document.body.className = "pip-body";
+        win.document.body.className = "pip-body" + (startMinimized ? " pip-min" : "");
         applyPipTheme(); // 沿用上次的深淺色選擇（預設淺色）
         // 原頁面留一個占位說明，聊天室本體移入浮動視窗
         appEl.insertBefore(pipPlaceholder, sidebarEl);
@@ -3707,10 +3737,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         setRafWin(win);
         win.requestAnimationFrame(() => { resize(); });
         win.focus();
-        clearUnread(); // 開浮動視窗就是要看聊天，視為已讀（同時給 PiP 文件預設 favicon）
-        const input = document.getElementById("chat-input");
-        if (input) input.focus();
-        addLog(null, "聊天室已開成浮動視窗，切換分頁也看得到；按 ` 老闆鍵可立刻隱藏", "system");
+        if (startMinimized) {
+          // 直接收成小列不是在看聊天：未讀保留，徽章／預覽／閃爍照常提醒，
+          // 點小列展開才歸零（與浮動視窗內按縮小一致）
+          renderUnread();
+          addLog(null, "聊天室已直接縮小成小列，有新訊息會晃動提醒；點「展開視窗」回到完整畫面", "system");
+        } else {
+          clearUnread(); // 開浮動視窗就是要看聊天，視為已讀（同時給 PiP 文件預設 favicon）
+          const input = document.getElementById("chat-input");
+          if (input) input.focus();
+          addLog(null, "聊天室已開成浮動視窗，切換分頁也看得到；按 ` 老闆鍵可立刻隱藏", "system");
+        }
       }
       function restoreFromPip() {
         if (!pipWindow) return;
@@ -3734,6 +3771,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (pipWindow) closePip();
         else openPip();
       });
+      /* 主頁面直接縮小：一步到位開 PiP 並收成小列（按鈕只在主頁面顯示，
+         舞台移入 PiP 後 CSS 隱藏它，PiP 內用原本的縮小鈕；不支援 PiP 時
+         與浮動視窗鈕給相同提示，未解鎖時 gate 擋住且 openPip 也會攔） */
+      pipMinDirectBtn.addEventListener("click", () => openPip(true));
 
       /* ---------- 操作：點地板走路、短按人物打招呼、按住人物抓取拖放、鍵盤 ---------- */
       const hintEl = document.getElementById("hint");
