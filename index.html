@@ -4,11 +4,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="robots" content="noindex,nofollow,noarchive" />
+    <meta name="referrer" content="no-referrer" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://uqqkmgrmylwvvtmvyysg.supabase.co wss://uqqkmgrmylwvvtmvyysg.supabase.co; media-src 'self' blob:; worker-src blob:; object-src 'none'; base-uri 'none'; form-action 'none'" />
     <link rel="icon" href="data:," />
-    <title>2.5D 房間聊天室</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <title>小聊聊</title>
     <style>
       :root {
         color-scheme: light dark;
@@ -42,7 +42,7 @@
       html, body { height: 100%; }
       body {
         margin: 0;
-        font-family: "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+        font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
         background: var(--bg);
         color: var(--ink);
         padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
@@ -319,6 +319,16 @@
       }
       #send-btn:hover { filter: brightness(1.07); }
       #send-btn:active { transform: scale(0.95); }
+      .composer-foot {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      }
+      .privacy-note { font-size: 12px; color: var(--ink-soft); line-height: 1.4; }
+      #leave-clear-btn {
+        flex: none; border: none; background: transparent; color: var(--ink-soft);
+        font-size: 12.5px; font-weight: 700; padding: 4px 2px;
+        text-decoration: underline; text-underline-offset: 3px;
+      }
+      #leave-clear-btn:hover, #leave-clear-btn:focus-visible { color: var(--ink); }
 
       /* ---------- 側欄 ---------- */
       .sidebar {
@@ -419,6 +429,38 @@
       .msg.system .text {
         background: transparent; color: var(--ink-soft); font-size: 12.5px;
         padding: 2px 10px; text-align: center;
+      }
+
+      /* ---------- 通關密語遮罩（不透明，未解鎖前房間與紀錄不可見） ---------- */
+      #gate-screen {
+        position: fixed; inset: 0; z-index: 9000;
+        display: flex; align-items: center; justify-content: center;
+        background: var(--bg); color: var(--ink); padding: 20px;
+      }
+      #gate-screen.hidden { display: none; }
+      #gate-form {
+        width: min(92vw, 340px); display: flex; flex-direction: column; gap: 14px;
+        background: var(--panel); border: 1px solid var(--line); border-radius: 20px;
+        padding: 30px 26px 24px; box-shadow: var(--shadow); text-align: center;
+      }
+      #gate-form h1 { margin: 0; font-size: 26px; font-weight: 900; letter-spacing: 0.06em; }
+      #gate-input {
+        height: 48px; border: 1.5px solid var(--line); border-radius: 14px;
+        background: var(--panel-2); color: var(--ink);
+        padding: 0 15px; font-size: 16px; text-align: center; outline: none;
+      }
+      #gate-input:focus { border-color: var(--accent); }
+      #gate-input:disabled, #gate-btn:disabled { opacity: 0.55; cursor: default; }
+      #gate-btn {
+        height: 48px; border: none; border-radius: 14px;
+        background: var(--accent); color: var(--accent-ink);
+        font-size: 16px; font-weight: 900; letter-spacing: 0.08em;
+      }
+      #gate-error { margin: 0; min-height: 20px; font-size: 13.5px; line-height: 1.5; color: #c0392b; }
+      @media (prefers-color-scheme: dark) { #gate-error { color: #ff9d8a; } }
+      .sr-only {
+        position: absolute; width: 1px; height: 1px; overflow: hidden;
+        clip: rect(0 0 0 0); white-space: nowrap;
       }
 
       /* ---------- 老闆鍵：Excel 試算表畫面（即時切換，無動畫） ---------- */
@@ -571,6 +613,15 @@
     </style>
   </head>
   <body>
+    <div id="gate-screen" role="dialog" aria-modal="true" aria-label="小聊聊">
+      <form id="gate-form">
+        <h1>小聊聊</h1>
+        <label class="sr-only" for="gate-input">通關密語</label>
+        <input id="gate-input" type="password" autocomplete="off" aria-label="通關密語" />
+        <button id="gate-btn" type="submit">進入</button>
+        <p id="gate-error" role="alert"></p>
+      </form>
+    </div>
     <div class="app">
       <main class="stage-col">
         <div class="stage-card" id="stage-card">
@@ -622,6 +673,10 @@
             <input id="chat-input" type="text" maxlength="60" placeholder="說點什麼，對話框會跳在頭上…" autocomplete="off" aria-label="聊天輸入" />
             <button id="send-btn" type="submit">送出</button>
           </form>
+          <div class="composer-foot">
+            <span class="privacy-note">請勿傳送密碼、客戶資料或公司機密。</span>
+            <button id="leave-clear-btn" type="button" title="中斷連線並清除本機畫面紀錄（不刪除共用聊天歷史）">離開並清除</button>
+          </div>
         </div>
       </main>
 
@@ -817,6 +872,48 @@
       let nameSince = Date.now();     // 目前暱稱的使用起始時間（決定誰保留原名）
       const EMOTE_FX = { "👋": ["👋", "✨"], "❤️": ["❤️", "💛", "🧡"], "😂": ["😂", "✨"], "👍": ["👍", "⭐"], "🎵": ["🎵", "🎶"] };
 
+      /* ---------- 資安／隱密性：輸入清理與接收端驗證 ----------
+         所有來自其他用戶端的資料（訊息、Presence、Broadcast）都先驗證再顯示：
+         文字去控制字元並截斷、座標夾限在房間範圍、狀態／造型／動作走白名單，
+         顯示一律 textContent，避免惡意用戶端塞超長文字或異常值弄壞畫面。 */
+      const CONTROL_CHARS = /[\u0000-\u001F\u007F-\u009F]/g;
+      function cleanText(value, maxLen) {
+        return String(value == null ? "" : value).replace(CONTROL_CHARS, "").slice(0, maxLen);
+      }
+      function cleanNickname(value, maxLen) {
+        return cleanText(value, maxLen).replace(/[<>]/g, "").trim();
+      }
+      function validCoord(value, min, max) {
+        const n = Number(value);
+        return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null;
+      }
+      function validId(value) {
+        return typeof value === "string" && value.length > 0 && value.length <= 64 ? value : null;
+      }
+      function validFlip(value) { return value === 1 || value === -1 ? value : null; }
+      function validColor(value, fallback) {
+        return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
+      }
+      const VALID_HAIR = new Set(["short", "bun", "long", "cap"]);
+      const VALID_ACTIONS = new Set(["slap", "kick", "poop"]);
+      const VALID_EMOTES = new Set(Object.keys(EMOTE_FX));
+      function validStatus(value, fallback) {
+        return typeof value === "string" &&
+          Object.prototype.hasOwnProperty.call(STATUSES, value) ? value : fallback;
+      }
+      /* 訊息列（歷史／即時）正規化：暱稱 ≤20、訊息 ≤200，空訊息不顯示 */
+      function sanitizeMessageRow(row) {
+        if (!row || typeof row !== "object") return null;
+        const text = cleanText(row.text, 200).trim();
+        if (!text) return null;
+        return {
+          id: row.id,
+          nickname: cleanNickname(row.nickname, 20) || "訪客",
+          text,
+          created_at: row.created_at,
+        };
+      }
+
       function setNetStatus(state) {
         const badge = document.getElementById("net-badge");
         const dot = document.getElementById("online-dot");
@@ -844,6 +941,8 @@
         historyReady: false,
         pendingLive: [],
         initialSyncDone: false,
+        sessionGen: 0, // 「離開並清除」時遞增，作廢在途的歷史／送訊息結果
+        listenersBound: false,
         lastTrackAt: 0,
         trackTimer: 0,
 
@@ -887,39 +986,45 @@
         },
         async sendMessage(text) {
           if (!this.connected || !this.client) return;
+          const gen = this.sessionGen;
           try {
             const { data, error } = await this.client
               .from("messages")
               .insert({ nickname: player.name, text })
-              .select()
+              .select("id,nickname,text,created_at")
               .single();
             if (error) throw error;
+            if (gen !== this.sessionGen) return; // 已離開並清除，不再寫回畫面
             onRemoteMessage(data); // 與即時推送去重，只顯示一次
           } catch (e) {
+            if (gen !== this.sessionGen) return;
             addLog(player, text);
             showToast("訊息送出失敗，網路可能中斷了；這則只顯示在你的畫面。");
           }
         },
         async loadHistory() {
+          if (!this.client) return;
+          const gen = this.sessionGen;
           try {
             const { data, error } = await this.client
               .from("messages")
-              .select("*")
+              .select("id,nickname,text,created_at")
               .order("created_at", { ascending: false })
               .limit(100);
             if (error) throw error;
+            if (gen !== this.sessionGen) return; // 已離開並清除，歷史不再寫回畫面
             const rows = (data || []).slice().reverse();
             let added = 0;
             for (const row of rows) {
-              if (this.seenMsgIds.has(row.id)) continue;
+              if (!row || this.seenMsgIds.has(row.id)) continue;
               this.seenMsgIds.add(row.id);
-              renderHistoryMessage(row);
-              added++;
+              if (renderHistoryMessage(row)) added++;
             }
             if (!this.historyReady && added) {
               addLog(null, "已載入最近 " + added + " 則聊天歷史", "system");
             }
           } catch (e) {
+            if (gen !== this.sessionGen) return;
             if (!this.historyReady) addLog(null, "聊天歷史載入失敗，先以即時訊息為主", "system");
           }
           this.historyReady = true;
@@ -927,6 +1032,8 @@
           for (const row of pending) onRemoteMessage(row);
         },
         join() {
+          const joinGen = this.sessionGen;
+          this.connecting = true;
           if (!window.supabase) {
             this.connecting = false;
             setNetStatus("offline");
@@ -950,6 +1057,7 @@
               .on("broadcast", { event: "drag" }, ({ payload }) => onRemoteDrag(payload))
               .on("broadcast", { event: "fx" }, ({ payload }) => onRemoteFx(payload))
               .subscribe(async (status) => {
+                if (joinGen !== this.sessionGen) return; // 已離開並清除，忽略舊連線回呼
                 if (status === "SUBSCRIBED") {
                   const wasConnected = this.connected;
                   this.connected = true;
@@ -971,9 +1079,16 @@
                 }
               });
             // 太久連不上先顯示單人模式，背景仍會繼續重試，連上自動切回
-            setTimeout(() => { if (!this.connected) { this.connecting = false; setNetStatus("offline"); } }, 9000);
-            window.addEventListener("offline", () => setNetStatus("offline"));
-            window.addEventListener("online", () => { if (this.connected) setNetStatus("online"); });
+            setTimeout(() => {
+              if (joinGen === this.sessionGen && !this.connected) {
+                this.connecting = false; setNetStatus("offline");
+              }
+            }, 9000);
+            if (!this.listenersBound) {
+              this.listenersBound = true;
+              window.addEventListener("offline", () => setNetStatus("offline"));
+              window.addEventListener("online", () => { if (this.connected) setNetStatus("online"); });
+            }
           } catch (e) {
             setNetStatus("offline");
             addLog(null, "即時連線啟動失敗，先以單人模式陪你聊天", "system");
@@ -991,16 +1106,21 @@
         const colors = ["#31907f", "#e08a4c", "#5f87b0", "#c97b9a", "#d9a441", "#8a6ba8", "#c45a4e"];
         return { name: nickname || "訪客", outfit: colors[h % colors.length], status: "online", isPlayer: false };
       }
-      function renderHistoryMessage(row) {
+      function renderHistoryMessage(rawRow) {
+        const row = sanitizeMessageRow(rawRow);
+        if (!row) return false;
         const c = charByName(row.nickname) ||
           (row.nickname === player.name ? player : pseudoChar(row.nickname));
         addLog(c, row.text, undefined, { time: row.created_at });
+        return true;
       }
-      function onRemoteMessage(row) {
-        if (!row || row.id == null) return;
-        if (!Net.historyReady) { Net.pendingLive.push(row); return; }
-        if (Net.seenMsgIds.has(row.id)) return;
-        Net.seenMsgIds.add(row.id);
+      function onRemoteMessage(rawRow) {
+        if (!rawRow || rawRow.id == null) return;
+        if (!Net.historyReady) { Net.pendingLive.push(rawRow); return; }
+        if (Net.seenMsgIds.has(rawRow.id)) return;
+        Net.seenMsgIds.add(rawRow.id);
+        const row = sanitizeMessageRow(rawRow);
+        if (!row) return;
         const c = charByName(row.nickname);
         if (c) {
           c.back = false;
@@ -1011,21 +1131,31 @@
         }
       }
       function onRemoteFx(payload) {
-        const c = remotes.get(payload.id);
-        if (c) spawnParticles(c, EMOTE_FX[payload.emote] || ["✨"], 7);
+        if (!payload || !VALID_EMOTES.has(payload.emote)) return;
+        const c = remotes.get(validId(payload.id));
+        if (c) spawnParticles(c, EMOTE_FX[payload.emote], 7);
       }
       function onRemoteMove(payload) {
-        const c = remotes.get(payload.id);
+        if (!payload) return;
+        const c = remotes.get(validId(payload.id));
         if (!c || c.dragged) return;
-        c.tx = payload.x; c.ty = payload.y;
-        if (payload.z != null && !c.dragged) c.zTarget = payload.z;
-        if (payload.flip) c.flip = payload.flip;
-        c.back = !!payload.back;
+        const x = validCoord(payload.x, 0.45, 9.55);
+        const y = validCoord(payload.y, 0.45, 9.55);
+        if (x == null || y == null) return;
+        c.tx = x; c.ty = y;
+        const z = validCoord(payload.z, 0, 160);
+        if (z != null) c.zTarget = z;
+        const flip = validFlip(payload.flip);
+        if (flip) c.flip = flip;
+        c.back = payload.back === true;
       }
       function onRemoteAction(payload) {
-        const attacker = remotes.get(payload.id);
-        const target = payload.targetId === clientId ? player
-          : remotes.get(payload.targetId) || npcs.find((n) => n.id === payload.targetId);
+        if (!payload || !VALID_ACTIONS.has(payload.type)) return;
+        const attacker = remotes.get(validId(payload.id));
+        const targetId = validId(payload.targetId);
+        if (!targetId) return;
+        const target = targetId === clientId ? player
+          : remotes.get(targetId) || npcs.find((n) => n.id === targetId);
         if (attacker && target && !attacker.dragged) {
           executeAction(attacker, target, payload.type, { remote: true });
         }
@@ -1033,21 +1163,32 @@
       let draggerId = null;       // 正在抓我的人（真人）
       let lastDragMoveAt = 0;     // 最後一次收到拖曳移動的時間（逾時自動放下）
       function onRemoteDrag(payload) {
-        const target = payload.targetId === clientId ? player
-          : remotes.get(payload.targetId) || npcs.find((n) => n.id === payload.targetId);
+        if (!payload) return;
+        const dragger = validId(payload.id);
+        const targetId = validId(payload.targetId);
+        if (!dragger || !targetId) return;
+        if (payload.phase !== "start" && payload.phase !== "move" && payload.phase !== "end") return;
+        const target = targetId === clientId ? player
+          : remotes.get(targetId) || npcs.find((n) => n.id === targetId);
         if (!target) return;
+        const x = validCoord(payload.x, 0.45, 9.55);
+        const y = validCoord(payload.y, 0.45, 9.55);
+        const z = validCoord(payload.z, 0, 160);
+        const flip = validFlip(payload.flip);
         if (payload.phase === "start") {
-          if (target === player) { draggerId = payload.id; lastDragMoveAt = performance.now(); }
-          target.x = payload.x; target.y = payload.y;
+          if (x == null || y == null) return;
+          if (target === player) { draggerId = dragger; lastDragMoveAt = performance.now(); }
+          target.x = x; target.y = y;
           if (!target.dragged) startGrab(target, { remote: true });
         } else if (payload.phase === "move") {
+          if (x == null || y == null) return;
           if (target === player) lastDragMoveAt = performance.now();
           if (!target.dragged) startGrab(target, { remote: true });
-          target.x = payload.x; target.y = payload.y;
-          target.z = payload.z; target.zTarget = payload.z;
-          if (payload.flip) target.flip = payload.flip;
+          target.x = x; target.y = y;
+          if (z != null) { target.z = z; target.zTarget = z; }
+          if (flip) target.flip = flip;
         } else if (payload.phase === "end") {
-          target.x = payload.x; target.y = payload.y;
+          if (x != null && y != null) { target.x = x; target.y = y; }
           if (target === player) draggerId = null;
           if (target.dragged) endGrab(target, { remote: true });
         }
@@ -1058,7 +1199,26 @@
         const entries = [];
         for (const key of Object.keys(state)) {
           const metas = state[key];
-          if (metas && metas.length) entries.push(metas[metas.length - 1]);
+          if (!metas || !metas.length) continue;
+          const e = metas[metas.length - 1];
+          if (!e || typeof e !== "object") continue;
+          const id = validId(e.id);
+          if (!id) continue;
+          const name = cleanNickname(e.name, 20) || "訪客";
+          entries.push({
+            id, name,
+            baseName: cleanNickname(e.baseName, 20) || name,
+            nameSince: Number.isFinite(Number(e.nameSince)) ? Number(e.nameSince) : 0,
+            x: validCoord(e.x, 0.45, 9.55), y: validCoord(e.y, 0.45, 9.55),
+            z: validCoord(e.z, 0, 160),
+            outfit: validColor(e.outfit, "#5f87b0"),
+            pants: validColor(e.pants, "#37424e"),
+            hair: VALID_HAIR.has(e.hair) ? e.hair : "short",
+            hairColor: validColor(e.hairColor, "#3a2e28"),
+            skin: validColor(e.skin, "#ffd9b8"),
+            status: validStatus(e.status, "online"),
+            flip: validFlip(e.flip), back: e.back === true,
+          });
         }
         // 暱稱重複：最早使用的人保留原名，其他人依序加尾碼 2、3…
         const sameName = entries
@@ -1081,11 +1241,12 @@
           if (!c) {
             c = makeChar({
               id: e.id, remote: true,
-              name: e.name || "訪客",
+              name: e.name,
               x: e.x != null ? e.x : 5, y: e.y != null ? e.y : 6,
-              outfit: e.outfit || "#5f87b0", pants: e.pants || "#37424e",
-              hair: e.hair || "short", hairColor: e.hairColor || "#3a2e28",
-              skin: e.skin || "#ffd9b8", status: e.status || "online",
+              outfit: e.outfit, pants: e.pants,
+              hair: e.hair, hairColor: e.hairColor,
+              skin: e.skin, status: e.status,
+              flip: e.flip || 1, back: e.back,
             });
             c.tx = c.x; c.ty = c.y;
             c.z = e.z || 0; c.zTarget = e.z || 0;
@@ -1093,11 +1254,13 @@
             if (Net.initialSyncDone) addLog(null, c.name + " 走進了客廳 👋", "system");
           } else {
             const oldName = c.name, oldStatus = c.status;
-            c.name = e.name || c.name;
-            c.outfit = e.outfit || c.outfit; c.pants = e.pants || c.pants;
-            c.hair = e.hair || c.hair; c.hairColor = e.hairColor || c.hairColor;
-            c.skin = e.skin || c.skin; c.status = e.status || c.status;
-            if (!c.dragged && e.x != null && Math.hypot(e.x - c.x, e.y - c.y) > 2.2) {
+            c.name = e.name;
+            c.outfit = e.outfit; c.pants = e.pants;
+            c.hair = e.hair; c.hairColor = e.hairColor;
+            c.skin = e.skin; c.status = e.status;
+            if (e.flip) c.flip = e.flip;
+            c.back = e.back;
+            if (!c.dragged && e.x != null && e.y != null && Math.hypot(e.x - c.x, e.y - c.y) > 2.2) {
               c.x = e.x; c.y = e.y; c.tx = e.x; c.ty = e.y; // 位置差太多直接校正
             }
             if (Net.initialSyncDone && oldStatus !== c.status) {
@@ -1132,6 +1295,8 @@
 
       /* 浮動視窗（Document PiP）狀態；計時器走目前可見的視窗，避免切分頁被節流 */
       let pipWindow = null;
+      let unlocked = false;        // 通關密語解鎖前：不連線、不載歷史、房間不可見
+      let gatePreviewOnly = false; // crypto.subtle 不可用時的單人預覽（不連 Supabase）
       /* 浮動視窗深淺色：預設淺色，記住上次選擇（主頁面維持原樣） */
       const PIP_THEME_KEY = "office-chatroom-pip-theme";
       let pipTheme = "light";
@@ -1857,11 +2022,11 @@
           ellipse(px - 19, py - 9.5, 1.8, 1.4, "#d97b8c");
           // Zzz
           ctx.fillStyle = "rgba(240,248,245,0.85)";
-          ctx.font = "900 13px 'Noto Sans TC', sans-serif";
+          ctx.font = "900 13px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
           for (let i = 0; i < 3; i++) {
             const ph = (t * 0.45 + i / 3) % 1;
             ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.9;
-            ctx.font = "900 " + (11 + ph * 9) + "px 'Noto Sans TC', sans-serif";
+            ctx.font = "900 " + (11 + ph * 9) + "px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
             ctx.fillText("Z", px - 26 + ph * 14, py - 34 - ph * 26);
           }
           ctx.globalAlpha = 1;
@@ -2170,7 +2335,7 @@
       function drawNameTag(c) {
         const [sx, sy] = toScreen(c.x, c.y, visualZ(c));
         const st = statusOf(c);
-        ctx.font = "700 11.5px 'Noto Sans TC', sans-serif";
+        ctx.font = "700 11.5px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
         const nameW = ctx.measureText(c.name).width;
         const w = nameW + 34;
         ctx.fillStyle = c.isPlayer ? "rgba(23,126,112,0.88)" : "rgba(10,36,33,0.66)";
@@ -2195,7 +2360,7 @@
         ctx.shadowColor = "transparent";
         ctx.strokeStyle = st.color; ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.arc(bx, by, 11, 0, Math.PI * 2); ctx.stroke();
-        ctx.font = "12.5px 'Noto Sans TC', sans-serif";
+        ctx.font = "12.5px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(st.icon, bx, by + 0.5);
         ctx.restore();
@@ -2205,7 +2370,7 @@
         if (performance.now() > c.stinkUntil) return;
         const [hx, hy] = toScreen(c.x, c.y, visualZ(c) + 102);
         const bx = hx - 27 * Math.max(scaleK, 0.6);
-        ctx.font = "23px 'Noto Sans TC', sans-serif";
+        ctx.font = "23px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText("💩", bx, hy + Math.sin(t * 5 + c.blinkOff) * 1.6);
         ctx.strokeStyle = "rgba(110,160,60,0.85)"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
@@ -2233,7 +2398,7 @@
         const b = c.bubble;
         if (!b || now > b.until) return;
         const [hx, hy] = toScreen(c.x, c.y, visualZ(c) + 104);
-        ctx.font = "500 14.5px 'Noto Sans TC', sans-serif";
+        ctx.font = "500 14.5px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
         const lines = wrapText(b.text, 168);
         const textW = Math.max(...lines.map(l => ctx.measureText(l).width));
         const bw = textW + 24, bh = lines.length * 20 + 15;
@@ -2278,7 +2443,7 @@
           if (age > p.life) { particles.splice(i, 1); continue; }
           const [sx, sy] = toScreen(p.x, p.y, p.z + p.vz * age / 1000);
           ctx.globalAlpha = Math.sin(clamp(age / p.life, 0, 1) * Math.PI);
-          ctx.font = p.size + "px 'Noto Sans TC', sans-serif";
+          ctx.font = p.size + "px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
           ctx.textAlign = "center"; ctx.textBaseline = "middle";
           ctx.fillText(p.ch, sx + p.vx * age / 1000 + Math.sin(age / 240 + i) * 4, sy);
         }
@@ -2290,21 +2455,26 @@
       const pipLogEl = document.getElementById("pip-log"); // 浮動視窗內的對話紀錄（主頁面隱藏）
       function addLog(c, text, kind, opts) {
         const div = document.createElement("div");
+        const safeText = cleanText(text, 500);
         if (kind === "system") {
           div.className = "msg system";
           div.innerHTML = '<span class="text"></span>';
-          div.querySelector(".text").textContent = text;
+          div.querySelector(".text").textContent = safeText;
         } else {
           div.className = "msg" + (c.isPlayer ? " own" : "");
-          const time = new Date((opts && opts.time) || Date.now()).toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
+          const when = new Date((opts && opts.time) || Date.now());
+          const time = (Number.isNaN(when.getTime()) ? new Date() : when)
+            .toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
+          const safeName = cleanNickname(c.name, 20) || "訪客";
+          const safeOutfit = validColor(c.outfit, "#5f87b0");
           div.innerHTML =
             '<span class="avatar"></span><div><div class="meta"><b></b> · ' + time + '</div><span class="text"></span></div>';
           const av = div.querySelector(".avatar");
-          av.style.background = c.outfit;
-          av.textContent = c.name.slice(0, 1);
-          div.querySelector(".meta b").textContent = c.name + " " + statusOf(c).icon;
-          div.querySelector(".meta b").style.color = shade(c.outfit, -0.08);
-          div.querySelector(".text").textContent = text;
+          av.style.background = safeOutfit;
+          av.textContent = safeName.slice(0, 1);
+          div.querySelector(".meta b").textContent = safeName + " " + statusOf(c).icon;
+          div.querySelector(".meta b").style.color = shade(safeOutfit, -0.08);
+          div.querySelector(".text").textContent = safeText;
         }
         logEl.appendChild(div);
         while (logEl.children.length > 130) logEl.removeChild(logEl.firstChild);
@@ -2318,6 +2488,8 @@
       }
       function say(c, text, opts) {
         opts = opts || {};
+        text = cleanText(text, 200);
+        if (!text) return;
         const now = performance.now();
         c.bubble = { text, shownAt: now, until: now + clamp(2600 + text.length * 130, 3000, 7200) };
         if (!opts.silent && !(c.isPlayer && !opts.local && Net.connected)) addLog(c, text);
@@ -2547,7 +2719,7 @@
         lastTs = ts;
         const t = ts / 1000;
 
-        if (!remotes.size) for (const c of npcs) npcBrain(c, ts);
+        if (unlocked && !remotes.size) for (const c of npcs) npcBrain(c, ts);
         for (const c of characters) updatePending(c, ts);
         for (const c of characters) updateChar(c, dt, t);
         // 被拎著掙扎時不時冒汗滴
@@ -2649,17 +2821,23 @@
 
       /* ---------- 老闆鍵：瞬間切換成試算表畫面 ---------- */
       const bossScreen = document.getElementById("boss-screen");
-      const chatTitle = document.title;
+      const chatTitle = document.title; // 小聊聊
+      const BOSS_TITLE = "2026_Q4_部門預算彙總.xlsx - Excel";
       let bossMode = false;
       function setBossMode(on) {
         bossMode = on;
         bossScreen.classList.toggle("on", on);
         bossScreen.setAttribute("aria-hidden", String(!on));
-        document.title = on ? "2026_Q4_部門預算彙總.xlsx - Excel" : chatTitle;
+        document.title = on ? BOSS_TITLE : chatTitle;
         keys.clear();
         if (on && typeof cancelPress === "function") cancelPress(); // 拖到一半切老闆鍵：先把人放下
         if (on && document.activeElement) document.activeElement.blur();
       }
+      /* 分頁隱藏時標題偽裝成試算表檔名（含密語畫面）；回到可見且不在老闆模式時恢復 */
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) document.title = BOSS_TITLE;
+        else if (!bossMode) document.title = chatTitle;
+      });
       /* 老闆鍵切換：浮動視窗開著時先收起小視窗、主頁切試算表；
          再按一次切回聊天室，並嘗試把浮動視窗開回來。 */
       let pipWasOpenBeforeBoss = false;
@@ -2911,6 +3089,7 @@
           : "老闆鍵：切換成試算表畫面（鍵盤按 ` 或 Esc，再按一次切回）";
       }
       async function openPip() {
+        if (!unlocked) { showToast("請先輸入通關密語。"); return; }
         if (pipWindow) { pipWindow.focus(); return; }
         if (!("documentPictureInPicture" in window)) {
           showToast("這個瀏覽器不支援浮動視窗，請用 Chrome 或 Edge 開啟這個頁面再試一次。");
@@ -2925,7 +3104,7 @@
         }
         pipWindow = win;
         win.document.documentElement.lang = "zh-Hant";
-        win.document.title = "2.5D 房間聊天室";
+        win.document.title = "小聊聊";
         copyStylesTo(win.document);
         win.document.body.className = "pip-body";
         applyPipTheme(); // 沿用上次的深淺色選擇（預設淺色）
@@ -3161,6 +3340,7 @@
           return;
         }
         if (bossMode) return;
+        if (!unlocked) return; // 密語畫面只允許老闆鍵（上方已處理）
         if (ev.target.tagName === "INPUT") return; // 打字時不觸發打鬧／移動
         if (!ev.repeat && (ev.code === "KeyZ" || ev.code === "KeyX" || ev.code === "KeyC")) {
           triggerAction(ev.code === "KeyZ" ? "slap" : ev.code === "KeyX" ? "kick" : "poop");
@@ -3383,7 +3563,7 @@
           ctx.save();
           ctx.translate(sx, sy);
           ctx.rotate(p * Math.PI * 5);
-          ctx.font = (21 + p * 11) + "px 'Noto Sans TC', sans-serif";
+          ctx.font = (21 + p * 11) + "px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
           ctx.textAlign = "center"; ctx.textBaseline = "middle";
           ctx.fillText("💩", 0, 0);
           ctx.restore();
@@ -3400,18 +3580,27 @@
         muteBtn.title = soundOn ? "音效開關（目前開）" : "音效開關（目前靜音）";
       });
 
-      function playerSay(text) {
+      let lastSentAt = 0;
+      const sendTooFast = () => performance.now() - lastSentAt < 800;
+      function playerSay(rawText) {
+        if (!unlocked) return false;
+        const text = cleanText(rawText, 60).trim();
+        if (!text) return false;
+        if (sendTooFast()) { showToast("送太快了，稍等一下再送。"); return false; }
+        lastSentAt = performance.now();
         player.back = false;
         say(player, text);
         popSound();
         npcReplyTo(text);
+        return true;
       }
       const chatForm = document.getElementById("chat-form");
       const chatInput = document.getElementById("chat-input");
       chatForm.addEventListener("submit", (ev) => {
         ev.preventDefault();
-        const text = chatInput.value.trim();
+        const text = cleanText(chatInput.value, 60).trim();
         if (!text) return;
+        if (sendTooFast()) { showToast("送太快了，稍等一下再送。"); return; } // 保留輸入內容
         chatInput.value = "";
         playerSay(text);
       });
@@ -3420,7 +3609,7 @@
         if (!btn) return;
         if (btn.dataset.emote) {
           const emote = btn.dataset.emote;
-          playerSay(emote);
+          if (!playerSay(emote)) return;
           spawnParticles(player, EMOTE_FX[emote] || ["✨"], 7);
           Net.broadcast("fx", { id: clientId, emote });
         } else if (btn.dataset.phrase) {
@@ -3520,7 +3709,9 @@
       });
       const nameInput = document.getElementById("name-input");
       nameInput.addEventListener("input", () => {
-        baseName = nameInput.value.trim() || "小明";
+        const cleaned = cleanText(nameInput.value, 8).replace(/[<>]/g, "");
+        if (cleaned !== nameInput.value) nameInput.value = cleaned;
+        baseName = cleaned.trim() || "小明";
         player.name = baseName; // 若與在場真人重複，Presence 同步時自動加尾碼
         nameSince = Date.now();
         renderPresence();
@@ -3536,18 +3727,183 @@
         setCustomize(!customizeEl.classList.contains("open")));
       setCustomize(window.matchMedia("(min-width: 861px)").matches);
 
-      /* ---------- 開場 ---------- */
+      /* ---------- 離開並清除（頁面內二次確認，預覽環境的 confirm 被擋也能用） ---------- */
+      const leaveClearBtn = document.getElementById("leave-clear-btn");
+      let leaveArmed = false, leaveConfirmTimer = 0;
+      function disarmLeave() {
+        leaveArmed = false;
+        leaveClearBtn.textContent = "離開並清除";
+        clearTimeout(leaveConfirmTimer);
+      }
+      leaveClearBtn.addEventListener("click", () => {
+        if (!leaveArmed) {
+          leaveArmed = true;
+          leaveClearBtn.textContent = "確定清除？再按一次";
+          showToast("再按一次「確定清除」將中斷連線、清空本機畫面紀錄並回到密語畫面。");
+          leaveConfirmTimer = setTimeout(disarmLeave, 4000);
+          return;
+        }
+        disarmLeave();
+        leaveAndClear();
+      });
+      function leaveAndClear() {
+        // 先中斷 Supabase 連線（不刪資料庫共用歷史）；sessionGen 作廢在途結果
+        const channel = Net.channel, client = Net.client;
+        Net.sessionGen++;
+        Net.connected = false;
+        Net.connecting = false;
+        Net.channel = null;
+        Net.client = null;
+        clearTimeout(Net.trackTimer);
+        Net.seenMsgIds.clear();
+        Net.pendingLive.length = 0;
+        Net.historyReady = false;
+        Net.initialSyncDone = false;
+        if (client && channel) {
+          try { Promise.resolve(client.removeChannel(channel)).catch(() => {}); } catch (e) { /* 已離線 */ }
+        }
+        // 收起浮動視窗、放下拖曳中的人物
+        if (pipWindow) closePip();
+        if (press) cancelPress();
+        if (player.dragged) endGrab(player, { remote: true });
+        draggerId = null;
+        keys.clear();
+        destMarker = null;
+        remotes.clear();
+        syncCharacters();
+        setNetStatus("offline");
+        // 清空主畫面與浮動視窗聊天紀錄、輸入框與對話框
+        logEl.replaceChildren();
+        pipLogEl.replaceChildren();
+        chatInput.value = "";
+        for (const c of characters) c.bubble = null;
+        // 暱稱重置；只移除本站自己的 localStorage 鍵（同網域有其他專案，不可全清）
+        nameInput.value = "小明";
+        baseName = "小明";
+        player.name = "小明";
+        nameSince = Date.now();
+        try { localStorage.removeItem(PIP_THEME_KEY); } catch (e) { /* 預覽環境擋 localStorage */ }
+        pipTheme = "light";
+        applyPipTheme();
+        renderPresence();
+        addLog(null, "已離開並清除本機畫面紀錄。重新輸入密語可再次進入。", "system");
+        lockRoom(); // 一併清除 sessionStorage 解鎖狀態，回到密語畫面
+        showToast("已離開並清除本機紀錄");
+      }
+
+      /* ---------- 通關密語 ----------
+         程式碼只存 SHA-256 hash，不存密語明文；解鎖狀態只存 sessionStorage
+         （存 hash 當 token），同分頁重新整理不用重打，關分頁後要重打。
+         未解鎖前不呼叫 Net.join：不連 Supabase、不載歷史、不 Presence 上線。 */
+      const GATE_HASH = "140a5de97d9c6045eab4c011c0246159e032e1a0ee13df4b68842c8d98305080";
+      const GATE_KEY = "office-chatroom-gate";
+      const gateScreen = document.getElementById("gate-screen");
+      const gateForm = document.getElementById("gate-form");
+      const gateInput = document.getElementById("gate-input");
+      const gateBtn = document.getElementById("gate-btn");
+      const gateError = document.getElementById("gate-error");
+      let roomStarted = false;
+      let gateFailures = 0, gateRetryAt = 0;
+      const gateCryptoAvailable = !!(window.crypto && crypto.subtle && crypto.subtle.digest);
+      function storedGateToken() {
+        try { return sessionStorage.getItem(GATE_KEY) === GATE_HASH; } catch (e) { return false; }
+      }
+      async function sha256Hex(text) {
+        const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+        return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      }
+      function enterRoom() {
+        npcs.forEach((c, i) => {
+          c.nextTalk = performance.now() + 14000 + i * 9000;
+          c.nextStatus = performance.now() + 50000 + i * 27000;
+        });
+        if (!roomStarted) {
+          roomStarted = true;
+          if (gatePreviewOnly) {
+            setNetStatus("offline");
+            addLog(null, "單人預覽模式（未連線），電腦小人物陪聊", "system");
+          } else {
+            addLog(null, "你走進了客廳，正在連上即時多人…（連不上會自動切單人模式，電腦小人物陪聊）", "system");
+            Net.join();
+          }
+          addLog(null, "小提示：按住任何人物可以抓起來亂放（丟沙發、茶几上也可以站）；下方可切換你的狀態；Z 巴頭、X 踹腳、C 丟大便（打鬧）；按「🪟 浮動視窗」可把聊天室浮在最上層；按鍵盤 ` 或 Esc 是老闆鍵，瞬間變試算表，再按一次切回", "system");
+          setTimeout(() => { if (unlocked && !remotes.size) say(npcs[0], "嗨！點地板就可以走過來喔 👋"); }, 900);
+          setTimeout(() => { if (unlocked && !remotes.size) say(npcs[2], "打字送出，對話框會跳在你頭上"); }, 3400);
+        } else if (!gatePreviewOnly && !Net.connected && !Net.connecting) {
+          addLog(null, "重新連上即時多人…", "system");
+          Net.join();
+        }
+      }
+      function unlockRoom(storeToken) {
+        unlocked = true;
+        if (storeToken) {
+          try { sessionStorage.setItem(GATE_KEY, GATE_HASH); } catch (e) { /* 存不了就只影響重新整理 */ }
+        }
+        gateInput.value = "";
+        gateError.textContent = "";
+        gateScreen.classList.add("hidden");
+        appEl.inert = false;
+        appEl.removeAttribute("aria-hidden");
+        enterRoom();
+      }
+      function lockRoom() {
+        unlocked = false;
+        try { sessionStorage.removeItem(GATE_KEY); } catch (e) { /* 預覽環境擋 sessionStorage */ }
+        gateInput.value = "";
+        gateError.textContent = gateCryptoAvailable
+          ? "" : "此環境無法驗證密語，僅供單人預覽（不會連線）。";
+        gateScreen.classList.remove("hidden");
+        gateInput.focus();
+        appEl.inert = true;
+        appEl.setAttribute("aria-hidden", "true");
+      }
+      gateForm.addEventListener("submit", async (ev) => {
+        ev.preventDefault();
+        if (performance.now() < gateRetryAt) return; // 錯誤延遲中
+        if (!gateCryptoAvailable) {
+          // 非安全環境無法驗證：允許單人預覽，但不連 Supabase、不存解鎖狀態
+          gatePreviewOnly = true;
+          unlockRoom(false);
+          return;
+        }
+        const value = gateInput.value.trim();
+        if (!value) { gateError.textContent = "請輸入通關密語。"; gateInput.focus(); return; }
+        gateBtn.disabled = true;
+        let ok = false;
+        try { ok = (await sha256Hex(value)) === GATE_HASH; } catch (e) { ok = false; }
+        if (ok) {
+          gateFailures = 0;
+          gateBtn.disabled = false;
+          unlockRoom(true);
+          return;
+        }
+        // 打錯：不給任何提示，延遲重試（第一次 1 秒，之後遞增，上限 5 秒）
+        gateFailures++;
+        const waitMs = Math.min(gateFailures * 1000, 5000);
+        gateRetryAt = performance.now() + waitMs;
+        gateInput.value = "";
+        gateError.textContent = "密語不正確，請稍後再試。";
+        gateInput.disabled = true;
+        setTimeout(() => {
+          gateInput.disabled = false;
+          gateBtn.disabled = false;
+          gateInput.focus();
+        }, waitMs);
+      });
+
+      /* ---------- 開場（先密語，解鎖後才連線） ---------- */
       renderPresence();
-      addLog(null, "你走進了客廳，正在連上即時多人…（連不上會自動切單人模式，電腦小人物陪聊）", "system");
-      Net.join();
-      addLog(null, "小提示：按住任何人物可以抓起來亂放（丟沙發、茶几上也可以站）；下方可切換你的狀態；Z 巴頭、X 踹腳、C 丟大便（打鬧）；按「🪟 浮動視窗」可把聊天室浮在最上層；按鍵盤 ` 或 Esc 是老闆鍵，瞬間變試算表，再按一次切回", "system");
       npcs.forEach((c, i) => {
         c.nextTalk = performance.now() + 14000 + i * 9000;
         c.nextStatus = performance.now() + 50000 + i * 27000;
       });
-      setTimeout(() => { if (!remotes.size) say(npcs[0], "嗨！點地板就可以走過來喔 👋"); }, 900);
-      setTimeout(() => { if (!remotes.size) say(npcs[2], "打字送出，對話框會跳在你頭上"); }, 3400);
       rafId = rafWin.requestAnimationFrame(frame);
+      if (storedGateToken()) {
+        unlockRoom(false); // 同一分頁重新整理：直接進房並連線
+      } else {
+        if (!gateCryptoAvailable) gateBtn.textContent = "單人預覽進入";
+        lockRoom();
+      }
     </script>
   </body>
 </html>
