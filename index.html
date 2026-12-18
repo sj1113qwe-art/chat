@@ -1,0 +1,2789 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>2.5D 房間聊天室</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #dfe9e4;
+        --panel: #f7faf8;
+        --panel-2: #eef4f0;
+        --ink: #173b37;
+        --ink-soft: #5a726c;
+        --line: #d3e0d9;
+        --accent: #177e70;
+        --accent-ink: #ffffff;
+        --amber: #d99a4e;
+        --bubble-own: #d9efe8;
+        --shadow: 0 18px 44px rgba(15, 61, 58, 0.18);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #081d1b;
+          --panel: #102c29;
+          --panel-2: #163631;
+          --ink: #e9f4f0;
+          --ink-soft: #9db8b0;
+          --line: #21463f;
+          --accent: #2ba892;
+          --accent-ink: #06231f;
+          --bubble-own: #1b4a41;
+          --shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body {
+        margin: 0;
+        font-family: "Noto Sans TC", system-ui, -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif;
+        background: var(--bg);
+        color: var(--ink);
+        padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px));
+        -webkit-tap-highlight-color: transparent;
+      }
+      button, input { font: inherit; }
+      button { cursor: pointer; }
+
+      .app {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 348px;
+        gap: 14px;
+        height: 100dvh;
+        max-width: 1440px;
+        margin: 0 auto;
+        padding: 14px;
+      }
+
+      /* ---------- 舞台（房間） ---------- */
+      .stage-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+      .stage-card {
+        position: relative;
+        flex: 1;
+        min-height: 0;
+        border-radius: 22px;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+        background: radial-gradient(120% 90% at 50% 18%, #1d554e 0%, #123c38 55%, #0b2a27 100%);
+      }
+      #scene { display: block; width: 100%; height: 100%; touch-action: manipulation; cursor: pointer; }
+      .hud {
+        position: absolute; top: 12px; left: 12px; right: 12px;
+        display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
+        pointer-events: none;
+      }
+      .pill {
+        display: inline-flex; align-items: center; gap: 7px;
+        background: rgba(8, 32, 29, 0.62); color: #eaf5f1;
+        border: 1px solid rgba(255, 255, 255, 0.16);
+        padding: 7px 12px; border-radius: 999px;
+        font-size: 13px; font-weight: 700; backdrop-filter: blur(6px);
+        white-space: nowrap;
+      }
+      .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #5fd68a; box-shadow: 0 0 0 3px rgba(95, 214, 138, 0.25); }
+      .hint { transition: opacity 0.6s ease, transform 0.6s ease; font-weight: 500; }
+      .hint.gone { opacity: 0; transform: translateY(-6px); }
+
+      /* ---------- 輸入區 ---------- */
+      .composer {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 18px;
+        padding: 10px 12px 12px;
+        display: flex; flex-direction: column; gap: 9px;
+      }
+      .quick-row { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+      .emote-btn {
+        width: 40px; height: 40px; border-radius: 12px; font-size: 19px; line-height: 1;
+        border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+        display: inline-flex; align-items: center; justify-content: center;
+        transition: transform 0.12s ease, background 0.12s ease;
+      }
+      .emote-btn:hover { transform: translateY(-2px); }
+      .emote-btn:active { transform: scale(0.92); }
+      .chip {
+        min-height: 36px; padding: 6px 13px; border-radius: 999px;
+        border: 1px solid var(--line); background: transparent; color: var(--ink-soft);
+        font-size: 13.5px; font-weight: 500;
+        transition: color 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+      }
+      .chip:hover { color: var(--accent); border-color: var(--accent); }
+
+      /* ---------- 狀態選擇 ---------- */
+      .status-row { display: flex; align-items: center; gap: 8px; }
+      .status-row .lab { font-size: 13px; font-weight: 900; color: var(--ink-soft); flex: none; }
+      .status-btns { display: flex; gap: 6px; flex: 1; min-width: 0; }
+      .status-btn {
+        flex: 1 1 0; min-width: 0; min-height: 40px; padding: 5px 4px;
+        border-radius: 12px; border: 1.5px solid var(--line);
+        background: var(--panel-2); color: var(--ink-soft);
+        font-size: 13.5px; font-weight: 700; white-space: nowrap;
+        display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+        transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+      }
+      .status-btn .sdot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+      .status-btn:hover { color: var(--ink); }
+      .status-btn.sel { color: var(--ink); background: var(--panel); box-shadow: inset 0 0 0 1px currentColor; }
+      .status-btn:active { transform: scale(0.96); }
+
+      /* ---------- 打鬧按鈕（Z 巴頭／X 踹腳／C 丟大便） ---------- */
+      .action-row { display: flex; align-items: center; gap: 8px; }
+      .action-row .lab { font-size: 13px; font-weight: 900; color: var(--ink-soft); flex: none; }
+      .action-btns { display: flex; gap: 6px; flex: 1; min-width: 0; }
+      .action-btn {
+        flex: 1 1 0; min-width: 0; min-height: 42px; padding: 5px 4px;
+        border-radius: 12px; border: 1.5px solid var(--line);
+        background: var(--panel-2); color: var(--ink);
+        font-size: 14px; font-weight: 800; white-space: nowrap;
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease;
+      }
+      .action-btn:hover { border-color: var(--amber); }
+      .action-btn:active { transform: scale(0.94); background: var(--panel); }
+      .action-btn kbd {
+        font-family: inherit; font-size: 11px; font-weight: 900;
+        border: 1px solid var(--line); border-bottom-width: 2.5px; border-radius: 5px;
+        padding: 1px 6px; background: var(--panel); color: var(--ink-soft);
+      }
+      #mute-btn {
+        width: 42px; height: 42px; flex: none; border-radius: 12px;
+        border: 1.5px solid var(--line); background: var(--panel-2);
+        font-size: 17px; line-height: 1;
+      }
+      @media (max-width: 860px) {
+        .action-btn { font-size: 13px; gap: 4px; }
+        .action-btn kbd { padding: 1px 4px; }
+      }
+
+      /* ---------- 老闆鍵按鈕（舞台角落，低調） ---------- */
+      #boss-btn {
+        position: absolute; right: 12px; bottom: 12px; z-index: 5;
+        min-height: 36px; padding: 6px 12px; border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(8, 32, 29, 0.55); color: rgba(234, 245, 241, 0.85);
+        font-size: 12.5px; font-weight: 700; backdrop-filter: blur(6px);
+        opacity: 0.75; transition: opacity 0.15s ease;
+      }
+      #boss-btn:hover, #boss-btn:focus-visible { opacity: 1; }
+
+      /* ---------- 浮動視窗按鈕與提示 ---------- */
+      .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+      #pip-btn {
+        pointer-events: auto;
+        min-height: 38px; padding: 7px 15px; border-radius: 999px; border: none;
+        background: var(--accent); color: var(--accent-ink);
+        font-size: 13.5px; font-weight: 900; letter-spacing: 0.02em;
+        box-shadow: 0 6px 18px rgba(5, 25, 22, 0.35);
+        transition: transform 0.12s ease, filter 0.12s ease;
+      }
+      #pip-btn:hover { filter: brightness(1.08); }
+      #pip-btn:active { transform: scale(0.95); }
+      .pip-placeholder {
+        border: 2px dashed var(--line); border-radius: 22px;
+        background: var(--panel); color: var(--ink-soft);
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 12px; text-align: center; padding: 28px 20px; min-height: 0;
+      }
+      .pip-placeholder .big { font-size: 40px; line-height: 1; }
+      .pip-placeholder p { margin: 0; font-size: 15px; line-height: 1.6; }
+      .pip-placeholder button {
+        min-height: 42px; padding: 8px 20px; border-radius: 999px; border: none;
+        background: var(--accent); color: var(--accent-ink);
+        font-size: 14.5px; font-weight: 900;
+      }
+      body.pip-body { padding: 10px; height: 100dvh; }
+      body.pip-body .stage-col { height: 100%; }
+      #toast {
+        position: fixed; left: 50%; bottom: calc(22px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
+        transform: translate(-50%, 16px); z-index: 10000;
+        max-width: min(92vw, 460px); padding: 13px 18px; border-radius: 14px;
+        background: rgba(10, 36, 33, 0.94); color: #eaf5f1;
+        font-size: 14.5px; line-height: 1.55; text-align: center;
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.35);
+        opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease;
+      }
+      #toast.on { opacity: 1; transform: translate(-50%, 0); }
+      .input-row { display: flex; gap: 9px; }
+      #chat-input {
+        flex: 1; min-width: 0; height: 48px;
+        border: 1.5px solid var(--line); border-radius: 14px;
+        background: var(--panel-2); color: var(--ink);
+        padding: 0 15px; font-size: 16px; outline: none;
+        transition: border-color 0.15s ease;
+      }
+      #chat-input:focus { border-color: var(--accent); }
+      #send-btn {
+        height: 48px; padding: 0 22px; border: none; border-radius: 14px;
+        background: var(--accent); color: var(--accent-ink);
+        font-size: 16px; font-weight: 900; letter-spacing: 0.04em;
+        transition: transform 0.12s ease, filter 0.12s ease;
+      }
+      #send-btn:hover { filter: brightness(1.07); }
+      #send-btn:active { transform: scale(0.95); }
+
+      /* ---------- 側欄 ---------- */
+      .sidebar {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        display: flex; flex-direction: column;
+        min-height: 0; overflow: hidden;
+      }
+      .side-head {
+        padding: 15px 16px 11px;
+        display: flex; align-items: center; gap: 9px;
+        border-bottom: 1px solid var(--line);
+      }
+      .side-head h1 { font-size: 19px; font-weight: 900; margin: 0; letter-spacing: 0.02em; }
+      .badge {
+        font-size: 11.5px; font-weight: 700; color: #8a5a1e;
+        background: #f6e3c2; border-radius: 999px; padding: 3px 9px; white-space: nowrap;
+      }
+      @media (prefers-color-scheme: dark) { .badge { background: #4a3817; color: #f0cd8f; } }
+      .side-head .spacer { flex: 1; }
+      #customize-toggle {
+        min-height: 38px; padding: 6px 14px; border-radius: 999px;
+        border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+        font-size: 13.5px; font-weight: 700;
+      }
+      .presence { padding: 11px 16px 4px; display: flex; flex-wrap: wrap; gap: 7px; }
+      .person {
+        display: inline-flex; align-items: center; gap: 7px;
+        background: var(--panel-2); border: 1px solid var(--line);
+        border-radius: 999px; padding: 5px 11px 5px 6px; font-size: 13px; font-weight: 700;
+      }
+      .person .avatar {
+        width: 24px; height: 24px; border-radius: 50%; position: relative; flex: none;
+        display: inline-flex; align-items: center; justify-content: center;
+        color: #fff; font-size: 12px; font-weight: 900;
+      }
+      .person .avatar .sdot {
+        position: absolute; right: -2px; bottom: -2px;
+        width: 10px; height: 10px; border-radius: 50%;
+        border: 2px solid var(--panel-2);
+      }
+      .person .pstatus { display: inline-flex; align-items: center; gap: 3px; }
+      .person small { color: var(--ink-soft); font-weight: 500; font-size: 11.5px; }
+
+      .customize {
+        padding: 8px 16px 14px; border-bottom: 1px solid var(--line); display: none;
+        min-height: 0; overflow-y: auto; flex: 0 1 auto;
+      }
+      .customize.open { display: block; }
+      .customize .row { display: flex; align-items: center; gap: 10px; margin-top: 11px; flex-wrap: wrap; }
+      .customize label.lab { font-size: 13px; font-weight: 700; color: var(--ink-soft); width: 58px; flex: none; }
+      #name-input {
+        height: 40px; flex: 1; min-width: 120px;
+        border: 1.5px solid var(--line); border-radius: 11px;
+        background: var(--panel-2); color: var(--ink); padding: 0 12px; font-size: 15px; outline: none;
+      }
+      #name-input:focus { border-color: var(--accent); }
+      .swatches { display: flex; gap: 7px; flex-wrap: wrap; }
+      .swatch {
+        width: 36px; height: 36px; border-radius: 50%; border: 2px solid transparent;
+        padding: 0; position: relative; flex: none;
+        transition: transform 0.12s ease;
+      }
+      .swatch:hover { transform: scale(1.12); }
+      .swatch.sel { border-color: var(--panel); box-shadow: 0 0 0 2.5px var(--accent); }
+      .seg { display: flex; gap: 6px; flex-wrap: wrap; }
+      .seg button {
+        min-height: 38px; padding: 6px 13px; border-radius: 11px;
+        border: 1px solid var(--line); background: var(--panel-2); color: var(--ink-soft);
+        font-size: 13.5px; font-weight: 700;
+      }
+      .seg button.sel { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+      .log-head { padding: 12px 16px 4px; font-size: 13px; font-weight: 900; color: var(--ink-soft); letter-spacing: 0.08em; }
+      #chat-log {
+        flex: 1; min-height: 0; overflow-y: auto;
+        padding: 6px 16px 16px;
+        display: flex; flex-direction: column; gap: 11px;
+        scroll-behavior: smooth;
+      }
+      .msg { display: flex; gap: 9px; align-items: flex-start; animation: msg-in 0.25s ease; }
+      @keyframes msg-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+      .msg .avatar {
+        width: 30px; height: 30px; border-radius: 50%; flex: none;
+        display: flex; align-items: center; justify-content: center;
+        color: #fff; font-size: 13px; font-weight: 900; margin-top: 2px;
+      }
+      .msg .meta { font-size: 12px; color: var(--ink-soft); margin-bottom: 3px; }
+      .msg .meta b { font-size: 13px; }
+      .msg .text {
+        display: inline-block; background: var(--panel-2);
+        border-radius: 4px 14px 14px 14px; padding: 8px 12px;
+        font-size: 14.5px; line-height: 1.5; word-break: break-word; max-width: 100%;
+      }
+      .msg.own .text { background: var(--bubble-own); }
+      .msg.system { justify-content: center; }
+      .msg.system .text {
+        background: transparent; color: var(--ink-soft); font-size: 12.5px;
+        padding: 2px 10px; text-align: center;
+      }
+
+      /* ---------- 老闆鍵：Excel 試算表畫面（即時切換，無動畫） ---------- */
+      #boss-screen {
+        position: fixed; inset: 0; z-index: 9999;
+        display: none; flex-direction: column;
+        background: #fff; color: #262626;
+        font-family: Calibri, "Microsoft JhengHei", "PingFang TC", sans-serif;
+        font-size: 13px; user-select: none; -webkit-user-select: none;
+        overflow: hidden;
+      }
+      #boss-screen.on { display: flex; }
+      .xl-titlebar {
+        display: flex; align-items: center; gap: 14px;
+        height: 40px; padding: 0 6px 0 10px; flex: none;
+        background: #f3f3f3; border-bottom: 1px solid #e1e1e1;
+      }
+      .xl-appicon {
+        width: 22px; height: 22px; border-radius: 4px; flex: none;
+        background: #217346; color: #fff; font-weight: 700; font-size: 14px;
+        display: flex; align-items: center; justify-content: center;
+      }
+      .xl-quick { display: flex; gap: 2px; color: #444; font-size: 14px; }
+      .xl-quick span { width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; border-radius: 4px; }
+      .xl-quick span:hover { background: #e5e5e5; }
+      .xl-filename { flex: 1; text-align: center; font-size: 13px; color: #333; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .xl-winbtns { display: flex; flex: none; }
+      .xl-winbtns span { width: 44px; height: 32px; display: flex; align-items: center; justify-content: center; font-size: 12px; color: #444; }
+      .xl-tabs {
+        display: flex; align-items: flex-end; gap: 2px; flex: none;
+        padding: 4px 10px 0; background: #f3f3f3;
+      }
+      .xl-tabs .tab {
+        padding: 6px 14px; font-size: 13px; color: #333; border-radius: 4px 4px 0 0;
+        white-space: nowrap;
+      }
+      .xl-tabs .tab.file { background: #217346; color: #fff; }
+      .xl-tabs .tab.active { background: #fff; color: #217346; font-weight: 700; box-shadow: inset 0 -2px 0 #217346; }
+      .xl-ribbon {
+        display: flex; align-items: stretch; gap: 0; flex: none;
+        background: #fff; border-bottom: 1px solid #d4d4d4;
+        padding: 4px 8px 2px; overflow: hidden;
+      }
+      .xl-group {
+        display: flex; flex-direction: column; align-items: center;
+        padding: 0 10px; border-right: 1px solid #e7e7e7; flex: none;
+      }
+      .xl-group .tools { display: flex; align-items: flex-start; gap: 3px; flex: 1; }
+      .xl-group .glabel { font-size: 11px; color: #666; padding: 2px 0 3px; white-space: nowrap; }
+      .xl-tool {
+        display: flex; flex-direction: column; align-items: center; gap: 2px;
+        padding: 4px 6px; border-radius: 4px; font-size: 11px; color: #333; white-space: nowrap;
+      }
+      .xl-tool:hover { background: #e8f0e9; }
+      .xl-tool .ic { font-size: 19px; line-height: 1.15; }
+      .xl-tool.small { flex-direction: row; font-size: 12px; padding: 3px 6px; }
+      .xl-tool.small .ic { font-size: 13px; }
+      .xl-col { display: flex; flex-direction: column; gap: 1px; }
+      .xl-field {
+        border: 1px solid #c8c8c8; border-radius: 2px; background: #fff;
+        padding: 2px 6px; font-size: 12px; display: flex; justify-content: space-between; gap: 8px; white-space: nowrap;
+      }
+      .xl-formulabar {
+        display: flex; align-items: center; gap: 8px; flex: none;
+        padding: 4px 8px; background: #fff; border-bottom: 1px solid #d4d4d4;
+      }
+      .xl-namebox {
+        width: 92px; flex: none; border: 1px solid #c8c8c8; border-radius: 2px;
+        padding: 3px 8px; font-size: 12.5px; display: flex; justify-content: space-between;
+      }
+      .xl-fx { color: #888; font-style: italic; font-family: Georgia, serif; flex: none; }
+      .xl-formula {
+        flex: 1; min-width: 0; border: 1px solid #e3e3e3; border-radius: 2px;
+        padding: 3px 8px; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .xl-gridwrap { flex: 1; min-height: 0; overflow: hidden; background: #fff; }
+      table.xl-grid { border-collapse: collapse; table-layout: fixed; }
+      table.xl-grid th, table.xl-grid td {
+        border-right: 1px solid #d9d9d9; border-bottom: 1px solid #d9d9d9;
+        height: 20px; padding: 0 6px; font-size: 12.5px; font-weight: 400;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: #fff;
+      }
+      table.xl-grid th.colh, table.xl-grid th.rowh, table.xl-grid th.corner {
+        background: #f2f2f2; color: #555; text-align: center; font-size: 11.5px;
+        border-right: 1px solid #c9c9c9; border-bottom: 1px solid #c9c9c9;
+      }
+      table.xl-grid th.colh.hl, table.xl-grid th.rowh.hl { background: #d5e5d8; color: #14532d; font-weight: 700; }
+      table.xl-grid td.num { text-align: right; font-variant-numeric: tabular-nums; }
+      table.xl-grid td.ctr { text-align: center; }
+      table.xl-grid td.hdr {
+        background: #548235; color: #fff; font-weight: 700; text-align: center;
+      }
+      table.xl-grid td.band { background: #e2efda; }
+      table.xl-grid td.total { font-weight: 700; border-top: 2px solid #548235; background: #e2efda; }
+      table.xl-grid td.sel { box-shadow: inset 0 0 0 2px #217346; }
+      .xl-sheetbar {
+        display: flex; align-items: center; gap: 4px; flex: none;
+        padding: 3px 10px; background: #f3f3f3; border-top: 1px solid #d4d4d4;
+      }
+      .xl-sheetbar .nav { color: #777; font-size: 11px; padding: 0 3px; }
+      .xl-sheet {
+        border: none; background: transparent; font: inherit; font-size: 12.5px; color: #444;
+        padding: 5px 16px; border-radius: 3px; white-space: nowrap;
+      }
+      .xl-sheet:hover { background: #e5e5e5; }
+      .xl-sheet.active { background: #fff; color: #217346; font-weight: 700; box-shadow: inset 0 -2.5px 0 #217346; }
+      .xl-statusbar {
+        display: flex; align-items: center; gap: 18px; flex: none;
+        height: 26px; padding: 0 12px; background: #217346; color: #fff; font-size: 11.5px;
+        white-space: nowrap; overflow: hidden;
+      }
+      .xl-statusbar .grow { flex: 1; }
+      .xl-statusbar .sum { font-variant-numeric: tabular-nums; }
+      #xl-zoom {
+        border: none; background: transparent; color: #fff; font: inherit; font-size: 11.5px;
+        padding: 3px 8px; border-radius: 3px; cursor: pointer; flex: none;
+      }
+      #xl-zoom:hover { background: rgba(255, 255, 255, 0.18); }
+      @media (max-width: 860px) {
+        .xl-quick, .xl-group.hide-sm, .xl-statusbar .sum { display: none; }
+        .xl-winbtns span { width: 34px; }
+        .xl-tabs .tab { padding: 6px 9px; }
+        .status-btn { font-size: 12.5px; gap: 4px; }
+        .status-btn .sic { display: none; }
+        #boss-btn { right: 10px; bottom: 10px; }
+      }
+
+      @media (max-width: 860px) {
+        .app {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: auto minmax(0, 1fr);
+          padding: 10px; gap: 10px;
+        }
+        .stage-card { flex: none; height: 40dvh; min-height: 272px; }
+        .sidebar { min-height: 0; }
+        .hint { display: none; }
+        .quick-row .chip { display: none; }
+        .side-head { padding: 11px 14px 9px; }
+        .presence { padding: 9px 14px 2px; gap: 6px; }
+        .person { padding: 4px 10px 4px 5px; font-size: 12.5px; }
+        .person .avatar { width: 21px; height: 21px; }
+        .log-head { padding: 9px 14px 2px; }
+        #chat-log { padding: 4px 14px 12px; }
+        #send-btn { padding: 0 18px; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .msg { animation: none; }
+        #chat-log { scroll-behavior: auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <main class="stage-col">
+        <div class="stage-card" id="stage-card">
+          <canvas id="scene" aria-label="2.5D 房間，點地板讓小人物走過去"></canvas>
+          <div class="hud">
+            <span class="pill"><span class="dot"></span><span id="online-count">在線 4 人</span></span>
+            <span class="hud-right">
+              <span class="pill hint" id="hint">點地板走過去 · 按 ` 老闆鍵切工作表</span>
+              <button id="pip-btn" title="把聊天室開成浮在最上層的小視窗（Chrome / Edge）">🪟 浮動視窗</button>
+            </span>
+          </div>
+          <button id="boss-btn" title="老闆鍵：切換成試算表畫面（鍵盤按 ` 或 Esc，再按一次切回）" aria-label="老闆鍵，切換成試算表畫面">📊 老闆鍵 `</button>
+        </div>
+
+        <div class="composer">
+          <div class="status-row">
+            <span class="lab">我的狀態</span>
+            <div class="status-btns" id="status-btns" role="group" aria-label="選擇我的狀態"></div>
+          </div>
+          <div class="quick-row" id="quick-row">
+            <button class="emote-btn" data-emote="👋" aria-label="揮手">👋</button>
+            <button class="emote-btn" data-emote="❤️" aria-label="愛心">❤️</button>
+            <button class="emote-btn" data-emote="😂" aria-label="大笑">😂</button>
+            <button class="emote-btn" data-emote="👍" aria-label="讚">👍</button>
+            <button class="emote-btn" data-emote="🎵" aria-label="音樂">🎵</button>
+            <button class="chip" data-phrase="你好呀 👋">你好呀 👋</button>
+            <button class="chip" data-phrase="這房間好舒服">這房間好舒服</button>
+            <button class="chip" data-phrase="有人要喝茶嗎 🍵">有人要喝茶嗎 🍵</button>
+            <button class="chip" data-phrase="哈哈哈">哈哈哈</button>
+          </div>
+          <div class="action-row">
+            <span class="lab">打鬧</span>
+            <div class="action-btns">
+              <button class="action-btn" data-action="slap" title="巴最近的人的頭（鍵盤 Z）">🤚 巴頭 <kbd>Z</kbd></button>
+              <button class="action-btn" data-action="kick" title="踹最近的人一腳（鍵盤 X）">🦵 踹腳 <kbd>X</kbd></button>
+              <button class="action-btn" data-action="poop" title="丟大便砸最近的人（鍵盤 C）">💩 丟大便 <kbd>C</kbd></button>
+            </div>
+            <button id="mute-btn" title="音效開關" aria-label="音效開關">🔊</button>
+          </div>
+          <form class="input-row" id="chat-form">
+            <input id="chat-input" type="text" maxlength="60" placeholder="說點什麼，對話框會跳在頭上…" autocomplete="off" aria-label="聊天輸入" />
+            <button id="send-btn" type="submit">送出</button>
+          </form>
+        </div>
+      </main>
+
+      <aside class="sidebar">
+        <div class="side-head">
+          <h1>客廳</h1>
+          <span class="badge">預覽版</span>
+          <span class="spacer"></span>
+          <button id="customize-toggle" aria-expanded="false">我的造型</button>
+        </div>
+        <div class="presence" id="presence"></div>
+
+        <section class="customize" id="customize" aria-label="我的造型">
+          <div class="row">
+            <label class="lab" for="name-input">暱稱</label>
+            <input id="name-input" type="text" maxlength="8" value="小明" />
+          </div>
+          <div class="row">
+            <span class="lab">衣服</span>
+            <div class="swatches" id="outfit-swatches"></div>
+          </div>
+          <div class="row">
+            <span class="lab">髮型</span>
+            <div class="seg" id="hair-seg">
+              <button data-hair="short" class="sel">短髮</button>
+              <button data-hair="bun">包包頭</button>
+              <button data-hair="long">長髮</button>
+              <button data-hair="cap">帽子</button>
+            </div>
+          </div>
+          <div class="row">
+            <span class="lab">髮色</span>
+            <div class="swatches" id="hair-swatches"></div>
+          </div>
+          <div class="row">
+            <span class="lab">膚色</span>
+            <div class="swatches" id="skin-swatches"></div>
+          </div>
+        </section>
+
+        <div class="log-head">聊天紀錄</div>
+        <div id="chat-log" aria-live="polite"></div>
+      </aside>
+    </div>
+
+    <div id="toast" role="status" aria-live="polite"></div>
+
+    <!-- 老闆鍵畫面：試算表（內容為泛用範例數據） -->
+    <div id="boss-screen" aria-hidden="true">
+      <div class="xl-titlebar">
+        <span class="xl-appicon">X</span>
+        <span class="xl-quick"><span>💾</span><span>↩</span><span>↪</span><span>▾</span></span>
+        <span class="xl-filename">2026_Q4_部門預算彙總.xlsx - Excel</span>
+        <span class="xl-winbtns"><span>—</span><span>▢</span><span>✕</span></span>
+      </div>
+      <div class="xl-tabs">
+        <span class="tab file">檔案</span>
+        <span class="tab active">常用</span>
+        <span class="tab">插入</span>
+        <span class="tab">繪圖</span>
+        <span class="tab">版面配置</span>
+        <span class="tab">公式</span>
+        <span class="tab">資料</span>
+        <span class="tab">校閱</span>
+        <span class="tab">檢視</span>
+      </div>
+      <div class="xl-ribbon">
+        <div class="xl-group">
+          <div class="tools">
+            <span class="xl-tool"><span class="ic">📋</span>貼上</span>
+            <span class="xl-col">
+              <span class="xl-tool small"><span class="ic">✂️</span>剪下</span>
+              <span class="xl-tool small"><span class="ic">📄</span>複製</span>
+              <span class="xl-tool small"><span class="ic">🖌️</span>複製格式</span>
+            </span>
+          </div>
+          <div class="glabel">剪貼簿</div>
+        </div>
+        <div class="xl-group">
+          <div class="tools">
+            <span class="xl-col">
+              <span class="xl-field" style="width:118px">微軟正黑體 <span>▾</span></span>
+              <span style="display:flex;gap:2px">
+                <span class="xl-tool small"><b>B</b></span>
+                <span class="xl-tool small"><i>I</i></span>
+                <span class="xl-tool small"><u>U</u></span>
+                <span class="xl-tool small">⊞</span>
+                <span class="xl-tool small">🪣</span>
+                <span class="xl-tool small"><span style="color:#c00000;font-weight:700">A</span></span>
+              </span>
+            </span>
+            <span class="xl-field" style="width:52px">11 <span>▾</span></span>
+          </div>
+          <div class="glabel">字型</div>
+        </div>
+        <div class="xl-group hide-sm">
+          <div class="tools">
+            <span class="xl-col">
+              <span style="display:flex;gap:2px">
+                <span class="xl-tool small">☰</span><span class="xl-tool small">☰</span><span class="xl-tool small">☰</span>
+              </span>
+              <span style="display:flex;gap:2px">
+                <span class="xl-tool small">≡</span><span class="xl-tool small">≡</span><span class="xl-tool small">≡</span>
+              </span>
+            </span>
+            <span class="xl-tool"><span class="ic">⤵</span>自動換行</span>
+            <span class="xl-tool"><span class="ic">⊞</span>跨欄置中</span>
+          </div>
+          <div class="glabel">對齊方式</div>
+        </div>
+        <div class="xl-group hide-sm">
+          <div class="tools">
+            <span class="xl-col">
+              <span class="xl-field" style="width:104px">通用格式 <span>▾</span></span>
+              <span style="display:flex;gap:2px">
+                <span class="xl-tool small">%</span>
+                <span class="xl-tool small">,</span>
+                <span class="xl-tool small">.00</span>
+                <span class="xl-tool small">→.0</span>
+              </span>
+            </span>
+          </div>
+          <div class="glabel">數值</div>
+        </div>
+        <div class="xl-group hide-sm">
+          <div class="tools">
+            <span class="xl-tool"><span class="ic">▦</span>格式化為表格</span>
+            <span class="xl-tool"><span class="ic">🎨</span>儲存格樣式</span>
+          </div>
+          <div class="glabel">樣式</div>
+        </div>
+        <div class="xl-group hide-sm">
+          <div class="tools">
+            <span class="xl-tool"><span class="ic">➕</span>插入</span>
+            <span class="xl-tool"><span class="ic">➖</span>刪除</span>
+            <span class="xl-tool"><span class="ic">⚙️</span>格式</span>
+          </div>
+          <div class="glabel">儲存格</div>
+        </div>
+        <div class="xl-group hide-sm">
+          <div class="tools">
+            <span class="xl-tool"><span class="ic">Σ</span>自動加總</span>
+            <span class="xl-tool"><span class="ic">⬇</span>排序與篩選</span>
+            <span class="xl-tool"><span class="ic">🔍</span>尋找與選取</span>
+          </div>
+          <div class="glabel">編輯</div>
+        </div>
+      </div>
+      <div class="xl-formulabar">
+        <span class="xl-namebox"><span id="xl-name">A1</span><span>▾</span></span>
+        <span class="xl-fx">fx</span>
+        <span class="xl-formula" id="xl-formula"></span>
+      </div>
+      <div class="xl-gridwrap" id="xl-gridwrap"></div>
+      <div class="xl-sheetbar" id="xl-sheetbar">
+        <span class="nav">◀ ▶</span>
+        <button class="xl-sheet active" data-sheet="summary">彙總</button>
+        <button class="xl-sheet" data-sheet="detail">明細</button>
+        <button class="xl-sheet" data-sheet="schedule">會議排程</button>
+        <span class="nav">＋</span>
+      </div>
+      <div class="xl-statusbar">
+        <span>就緒</span>
+        <span class="grow"></span>
+        <span class="sum" id="xl-sum"></span>
+        <span>▦</span><span>▤</span><span>▥</span>
+        <span>－</span><span>———●———</span><span>＋</span>
+        <button id="xl-zoom" title="回到聊天室（或按 ` / Esc）">100%</button>
+      </div>
+    </div>
+
+    <script>
+      "use strict";
+      /* =====================================================================
+         2.5D 房間聊天室（預覽版）
+         - 等距（isometric）房間：Canvas 繪製家具與 Q 版小人物，深度排序遮擋
+         - 點地板走過去（A* 尋路繞家具）、WASD / 方向鍵也能走
+         - 說話時對話框跳在人物頭上，下方同步聊天紀錄
+         - 房間裡的另外三位是電腦小人物，會走動、聊天、回你的話
+
+         ===== 之後接 Firebase 即時多人的接點 =====
+         把下面 Net 物件的 no-op 換成 Firebase Realtime Database：
+           Net.sendMove(x, y)   -> db.ref("rooms/main/presence/" + uid).update({ x, y, name, outfit, hair })
+           Net.sendMessage(t)   -> db.ref("rooms/main/messages").push({ uid, text: t, ts: Date.now() })
+           Net.join()           -> presence 寫入自己 + onDisconnect().remove()
+                                   訂閱 presence：遠端玩家加入 characters 陣列（isPlayer=false）
+                                   訂閱 messages：收到訊息就對該玩家呼叫 say(char, text)
+         免費 Spark 方案同時在線 100 人、1GB 儲存，朋友聊天綽綽有餘。
+         ===================================================================== */
+      const Net = {
+        join() {},
+        sendMove(x, y) {},
+        sendMessage(text) {},
+        sendStatus(status) {},
+      };
+
+      /* ---------- 狀態（在線／忙碌／開會中／午休／勿擾） ---------- */
+      const STATUSES = {
+        online:  { label: "在線",   icon: "💬", color: "#35c759" },
+        busy:    { label: "忙碌",   icon: "💼", color: "#e5484d" },
+        meeting: { label: "開會中", icon: "🎧", color: "#8a6ba8" },
+        lunch:   { label: "午休",   icon: "🍱", color: "#e8a13a" },
+        dnd:     { label: "勿擾",   icon: "🔕", color: "#6b7280" },
+      };
+      const statusOf = (c) => STATUSES[c.status] || STATUSES.online;
+
+      /* 浮動視窗（Document PiP）狀態；計時器走目前可見的視窗，避免切分頁被節流 */
+      let pipWindow = null;
+      const delay = (fn, ms) => (pipWindow || window).setTimeout(fn, ms);
+
+      /* ---------- 基本常數與工具 ---------- */
+      const GRID = 10;              // 房間 10 x 10 格
+      const TW = 64, TH = 32;       // 等距磚寬 / 高（世界單位）
+      const WALL_H = 168;           // 牆高
+      const canvas = document.getElementById("scene");
+      const ctx = canvas.getContext("2d");
+      let viewW = 0, viewH = 0, dpr = 1, scaleK = 1, originX = 0, originY = 0;
+
+      function iso(x, y, z) {
+        z = z || 0;
+        return [(x - y) * (TW / 2), (x + y) * (TH / 2) - z];
+      }
+      function shade(hex, amt) {
+        let r, g, b;
+        if (hex[0] === "#") {
+          const n = parseInt(hex.slice(1), 16);
+          r = (n >> 16) & 255; g = (n >> 8) & 255; b = n & 255;
+        } else {
+          const m = hex.match(/\d+/g);
+          r = +m[0]; g = +m[1]; b = +m[2];
+        }
+        if (amt >= 0) { r += (255 - r) * amt; g += (255 - g) * amt; b += (255 - b) * amt; }
+        else { r *= 1 + amt; g *= 1 + amt; b *= 1 + amt; }
+        return "rgb(" + (r | 0) + "," + (g | 0) + "," + (b | 0) + ")";
+      }
+      function poly(pts, fill, stroke) {
+        ctx.beginPath();
+        ctx.moveTo(pts[0][0], pts[0][1]);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+        ctx.closePath();
+        if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+        if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1; ctx.stroke(); }
+      }
+      function rr(x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      }
+      function ellipse(x, y, rx, ry, fill, rot) {
+        ctx.beginPath();
+        ctx.ellipse(x, y, rx, ry, rot || 0, 0, Math.PI * 2);
+        if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      }
+      function capsule(x1, y1, x2, y2, w, color) {
+        ctx.beginPath();
+        ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+        ctx.strokeStyle = color; ctx.lineWidth = w; ctx.lineCap = "round"; ctx.stroke();
+      }
+      // 決定性偽隨機（書本、星星、木紋位置固定不閃爍）
+      function rng(seed) {
+        let s = seed >>> 0;
+        return function () {
+          s = (s * 1664525 + 1013904223) >>> 0;
+          return s / 4294967296;
+        };
+      }
+      const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+      const rand = (a, b) => a + Math.random() * (b - a);
+      const pick = (arr) => arr[(Math.random() * arr.length) | 0];
+
+      /* 等距長方體：頂面 + 東面(x+w) + 南面(y+d) */
+      function drawBox(x, y, w, d, h, color) {
+        const top = [iso(x, y, h), iso(x + w, y, h), iso(x + w, y + d, h), iso(x, y + d, h)];
+        const east = [iso(x + w, y, h), iso(x + w, y + d, h), iso(x + w, y + d, 0), iso(x + w, y, 0)];
+        const south = [iso(x, y + d, h), iso(x + w, y + d, h), iso(x + w, y + d, 0), iso(x, y + d, 0)];
+        poly(south, shade(color, -0.22));
+        poly(east, shade(color, -0.08));
+        poly(top, shade(color, 0.14));
+        return { top, east, south };
+      }
+      /* 家具深度鍵：取兩個近角較小者，人物繞到家具前後遮擋才正確 */
+      const boxDepth = (x, y, w, d) => Math.min(x + w + y, x + y + d);
+
+      /* ---------- 碰撞與尋路 ---------- */
+      const blocked = new Set();
+      function block(tx, ty) { blocked.add(tx + "," + ty); }
+      // 家具佔位（與下方繪製座標對應）
+      [[0,0],[0,1],[0,2],[0,5],[0,6],[0,7],[0,9],           // 植物/書櫃/電視櫃
+       [4,0],[5,0],[6,0],[7,0],[9,0],                        // 邊桌/沙發/立燈/植物
+       [5,2],[6,2],                                          // 茶几
+       [2,6]                                                 // 懶骨頭
+      ].forEach(([a, b]) => block(a, b));
+      const tileFree = (tx, ty) =>
+        tx >= 0 && ty >= 0 && tx < GRID && ty < GRID && !blocked.has(tx + "," + ty);
+      const pointFree = (x, y) => tileFree(Math.floor(x), Math.floor(y));
+
+      function findPath(sx, sy, tx, ty) {
+        const s = [Math.floor(sx), Math.floor(sy)];
+        let g = [Math.floor(tx), Math.floor(ty)];
+        if (!tileFree(g[0], g[1])) {
+          // 目標被家具佔住：找最近的空格
+          let best = null, bd = 1e9;
+          for (let i = 0; i < GRID; i++) for (let j = 0; j < GRID; j++) {
+            if (!tileFree(i, j)) continue;
+            const d = (i + 0.5 - tx) ** 2 + (j + 0.5 - ty) ** 2;
+            if (d < bd) { bd = d; best = [i, j]; }
+          }
+          g = best; tx = g[0] + 0.5; ty = g[1] + 0.5;
+        }
+        if (s[0] === g[0] && s[1] === g[1]) return [[tx, ty]];
+        const key = (a, b) => a + "," + b;
+        const open = [{ x: s[0], y: s[1], g: 0, f: 0, p: null }];
+        const seen = new Map([[key(s[0], s[1]), open[0]]]);
+        const dirs = [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+        let goal = null;
+        while (open.length) {
+          let bi = 0;
+          for (let i = 1; i < open.length; i++) if (open[i].f < open[bi].f) bi = i;
+          const cur = open.splice(bi, 1)[0];
+          if (cur.x === g[0] && cur.y === g[1]) { goal = cur; break; }
+          for (const [dx, dy] of dirs) {
+            const nx = cur.x + dx, ny = cur.y + dy;
+            if (!tileFree(nx, ny)) continue;
+            if (dx && dy && (!tileFree(cur.x + dx, cur.y) || !tileFree(cur.x, cur.y + dy))) continue;
+            const ng = cur.g + (dx && dy ? 1.414 : 1);
+            const ex = seen.get(key(nx, ny));
+            if (ex && ex.g <= ng) continue;
+            const node = { x: nx, y: ny, g: ng, f: ng + Math.hypot(g[0] - nx, g[1] - ny), p: cur };
+            seen.set(key(nx, ny), node);
+            open.push(node);
+          }
+        }
+        if (!goal) return [];
+        const cells = [];
+        for (let n = goal; n; n = n.p) cells.unshift([n.x + 0.5, n.y + 0.5]);
+        cells.shift();
+        if (cells.length) cells[cells.length - 1] = [tx, ty];
+        // 拉直路徑：能直線到達的路標就跳過，走起來不呆板
+        const smooth = [];
+        let from = [sx, sy];
+        const visible = (a, b) => {
+          const steps = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) * 6);
+          for (let i = 1; i < steps; i++) {
+            const t = i / steps;
+            if (!pointFree(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) return false;
+          }
+          return true;
+        };
+        let i = 0;
+        while (i < cells.length) {
+          let j = cells.length - 1;
+          while (j > i && !visible(from, cells[j])) j--;
+          smooth.push(cells[j]);
+          from = cells[j];
+          i = j + 1;
+        }
+        return smooth;
+      }
+
+      /* ---------- 房間繪製 ---------- */
+      const stars = (() => { const r = rng(42); return Array.from({ length: 46 }, () => [r(), r(), r()]); })();
+      const dust = (() => { const r = rng(7); return Array.from({ length: 26 }, () => [r(), r(), r()]); })();
+      const bookColors = ["#c47b5a", "#d9a441", "#5f87b0", "#7ba05b", "#c97b9a", "#e5d7bd", "#8a6ba8", "#4f9d8f"];
+      const shelfBooks = (() => {
+        const r = rng(99), rows = [];
+        for (let s = 0; s < 3; s++) {
+          const books = []; let u = 6;
+          while (u < 128) {
+            const w = 6 + r() * 7, h = 24 + r() * 12;
+            books.push({ u, w, h, c: bookColors[(r() * bookColors.length) | 0], lean: r() < 0.12 });
+            u += w + 1.5 + (r() < 0.18 ? 12 : 0);
+          }
+          rows.push(books);
+        }
+        return rows;
+      })();
+
+      function drawBackdrop(t) {
+        const g = ctx.createRadialGradient(viewW / 2, viewH * 0.34, 60, viewW / 2, viewH * 0.5, Math.max(viewW, viewH) * 0.75);
+        g.addColorStop(0, "#20574f"); g.addColorStop(0.55, "#143f3a"); g.addColorStop(1, "#0a2926");
+        ctx.fillStyle = g; ctx.fillRect(0, 0, viewW, viewH);
+        // 漂浮的微塵光點
+        for (const [fx, fy, ph] of dust) {
+          const x = fx * viewW + Math.sin(t * 0.3 + ph * 9) * 12;
+          const y = fy * viewH + Math.cos(t * 0.22 + ph * 7) * 9;
+          ctx.globalAlpha = 0.1 + 0.12 * (0.5 + 0.5 * Math.sin(t * 0.8 + ph * 12));
+          ellipse(x, y, 1.8, 1.8, "#ffe9bf");
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      /* 牆面座標系：local X = 沿牆距離（世界單位），local Y = 高度。
+         right=true 為右牆(y=0)，false 為左牆(x=0)。呼叫前需先 translate 到牆上起點。 */
+      function wallTransform(right) {
+        if (right) ctx.transform(1, 0.5, 0, -1, 0, 0);
+        else ctx.transform(-1, 0.5, 0, -1, 0, 0);
+      }
+
+      function drawWalls(t) {
+        // 左牆 (x=0) 較暗、右牆 (y=0) 較亮，光源在右側窗戶
+        poly([iso(0, 0, WALL_H), iso(0, GRID, WALL_H), iso(0, GRID, 0), iso(0, 0, 0)], "#2b5c55");
+        poly([iso(0, 0, WALL_H), iso(GRID, 0, WALL_H), iso(GRID, 0, 0), iso(0, 0, 0)], "#357068");
+        // 牆裙（下半截深色 + 壓條）
+        poly([iso(0, 0, 46), iso(0, GRID, 46), iso(0, GRID, 0), iso(0, 0, 0)], "#214a44");
+        poly([iso(0, 0, 46), iso(GRID, 0, 46), iso(GRID, 0, 0), iso(0, 0, 0)], "#28564f");
+        capsule(...iso(0, 0, 46), ...iso(0, GRID, 46), 3, "#d9c9a3");
+        capsule(...iso(0, 0, 46), ...iso(GRID, 0, 46), 3, "#e6d8b5");
+        // 牆頂收邊
+        capsule(...iso(0, 0, WALL_H), ...iso(0, GRID, WALL_H), 5, "#1d423d");
+        capsule(...iso(0, 0, WALL_H), ...iso(GRID, 0, WALL_H), 5, "#24524b");
+        // 踢腳板
+        capsule(...iso(0, 0, 5), ...iso(0, GRID, 5), 5, "#173a35");
+        capsule(...iso(0, 0, 5), ...iso(GRID, 0, 5), 5, "#1d453f");
+
+        drawWindow(t);
+        drawPoster();
+        drawWallShelf();
+        drawClock(t);
+        drawStringLights(t);
+      }
+
+      function drawWindow(t) {
+        // 右牆窗戶：x 1.7 ~ 4.3，高 62 ~ 146
+        ctx.save();
+        const p = iso(1.7, 0, 0); ctx.translate(p[0], p[1]); wallTransform(true);
+        const W = 2.6 * TW, y0 = 62, y1 = 146;
+        // 窗框
+        ctx.fillStyle = "#e8dcc0"; rr(-6, y0 - 6, W + 12, y1 - y0 + 12, 4); ctx.fill();
+        // 夜空
+        ctx.save(); rr(0, y0, W, y1 - y0, 3); ctx.clip();
+        const sky = ctx.createLinearGradient(0, y1, 0, y0);
+        sky.addColorStop(0, "#2c4a72"); sky.addColorStop(1, "#16283f");
+        ctx.fillStyle = sky; ctx.fillRect(0, y0, W, y1 - y0);
+        for (const [fx, fy, ph] of stars) {
+          ctx.globalAlpha = 0.35 + 0.6 * (0.5 + 0.5 * Math.sin(t * 1.6 + ph * 20));
+          ellipse(fx * W, y0 + fy * (y1 - y0), 1.5, 1.5, "#fff6dd");
+        }
+        ctx.globalAlpha = 1;
+        // 月亮 + 光暈
+        const mx = W * 0.74, my = y1 - 24;
+        const glow = ctx.createRadialGradient(mx, my, 4, mx, my, 44);
+        glow.addColorStop(0, "rgba(255,240,200,0.55)"); glow.addColorStop(1, "rgba(255,240,200,0)");
+        ctx.fillStyle = glow; ctx.fillRect(mx - 46, my - 46, 92, 92);
+        ellipse(mx, my, 13, 13, "#fdf3d0");
+        ellipse(mx - 5, my + 3, 11, 11, "#223c5c");
+        // 遠山
+        ctx.fillStyle = "#1d3350";
+        ctx.beginPath(); ctx.moveTo(0, y0);
+        ctx.lineTo(0, y0 + 20); ctx.lineTo(W * 0.3, y0 + 34); ctx.lineTo(W * 0.55, y0 + 18);
+        ctx.lineTo(W * 0.8, y0 + 30); ctx.lineTo(W, y0 + 16); ctx.lineTo(W, y0);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+        // 窗櫺
+        ctx.fillStyle = "#e8dcc0";
+        ctx.fillRect(W / 2 - 2.5, y0, 5, y1 - y0);
+        ctx.fillRect(0, (y0 + y1) / 2 - 2.5, W, 5);
+        // 窗簾
+        for (const side of [0, 1]) {
+          const cx = side ? W + 4 : -4;
+          ctx.fillStyle = side ? "#b96f4e" : "#c47b5a";
+          ctx.beginPath();
+          ctx.moveTo(cx - 13, y1 + 12);
+          ctx.quadraticCurveTo(cx + (side ? 8 : -8), (y0 + y1) / 2, cx - 9, y0 - 16);
+          ctx.lineTo(cx + 13, y0 - 16);
+          ctx.quadraticCurveTo(cx + (side ? -4 : 4), (y0 + y1) / 2, cx + 11, y1 + 12);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "rgba(0,0,0,0.14)";
+          ctx.fillRect(cx - 2, y0 - 14, 3.5, y1 - y0 + 24);
+        }
+        capsule(-22, y1 + 14, W + 22, y1 + 14, 4, "#8a5a3b");
+        ellipse(-24, y1 + 14, 5, 5, "#a9744f"); ellipse(W + 24, y1 + 14, 5, 5, "#a9744f");
+        // 窗台小盆栽
+        ctx.fillStyle = "#e8dcc0"; ctx.fillRect(-10, y0 - 9, W + 20, 7);
+        ctx.restore();
+      }
+
+      function drawPoster() {
+        // 左牆海報：y 3.35 ~ 4.85，高 74 ~ 140（山與太陽的簡約畫，避開電視）
+        ctx.save();
+        const p = iso(0, 3.35, 0); ctx.translate(p[0], p[1]); wallTransform(false);
+        const W = 1.5 * TW;
+        ctx.fillStyle = "#8a5a3b"; rr(-5, 69, W + 10, 76, 3); ctx.fill();
+        ctx.save(); rr(0, 74, W, 66, 2); ctx.clip();
+        const g = ctx.createLinearGradient(0, 140, 0, 74);
+        g.addColorStop(0, "#f2d8a7"); g.addColorStop(1, "#e8a56b");
+        ctx.fillStyle = g; ctx.fillRect(0, 74, W, 66);
+        ellipse(W * 0.68, 116, 13, 13, "#fdf3d0");
+        ctx.fillStyle = "#357068";
+        ctx.beginPath(); ctx.moveTo(0, 74); ctx.lineTo(W * 0.42, 112); ctx.lineTo(W * 0.72, 74); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#214a44";
+        ctx.beginPath(); ctx.moveTo(W * 0.34, 74); ctx.lineTo(W * 0.74, 106); ctx.lineTo(W, 74); ctx.closePath(); ctx.fill();
+        ctx.restore();
+        ctx.restore();
+        // 右牆小相框：x 5.7 ~ 6.5，掛在沙發上方
+        ctx.save();
+        const p2 = iso(5.7, 0, 0); ctx.translate(p2[0], p2[1]); wallTransform(true);
+        ctx.fillStyle = "#e8dcc0"; rr(-4, 88, 0.8 * TW + 8, 52, 3); ctx.fill();
+        ctx.fillStyle = "#7ba05b"; rr(0, 92, 0.8 * TW, 44, 2); ctx.fill();
+        ellipse(0.4 * TW, 118, 9, 9, "#fdf3d0");
+        ctx.fillStyle = "#3f7d4e";
+        ctx.beginPath(); ctx.moveTo(0, 92); ctx.lineTo(0.4 * TW, 112); ctx.lineTo(0.8 * TW, 92); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+
+      function drawWallShelf() {
+        // 右牆層板：x 7.6 ~ 9.3，高 104，上面放書與小盆栽
+        ctx.save();
+        const p = iso(7.6, 0, 0); ctx.translate(p[0], p[1]); wallTransform(true);
+        ctx.fillStyle = "#8a5a3b"; rr(-4, 100, 1.7 * TW + 8, 7, 2); ctx.fill();
+        ctx.fillStyle = "rgba(0,0,0,0.18)"; ctx.fillRect(-4, 100, 1.7 * TW + 8, 2.5);
+        let u = 8;
+        const r = rng(5);
+        for (let i = 0; i < 5; i++) {
+          const w = 8 + r() * 5, h = 26 + r() * 10;
+          ctx.fillStyle = bookColors[i * 2 % bookColors.length];
+          rr(u, 107, w, h, 1.5); ctx.fill();
+          u += w + 2;
+        }
+        // 小盆栽
+        ctx.fillStyle = "#c47b5a";
+        ctx.beginPath(); ctx.moveTo(u + 8, 107); ctx.lineTo(u + 26, 107); ctx.lineTo(u + 23, 122); ctx.lineTo(u + 11, 122); ctx.closePath(); ctx.fill();
+        for (let i = 0; i < 5; i++) {
+          const a = -Math.PI / 2 + (i - 2) * 0.5;
+          ellipse(u + 17 + Math.cos(a) * 11, 124 + Math.sin(a) * -1 + 8, 4, 9, i % 2 ? "#57a05e" : "#3f7d4e", a + Math.PI / 2);
+        }
+        ctx.restore();
+      }
+
+      function drawClock(t) {
+        // 左牆掛鐘：y 8.7，高 118，指針走真實時間
+        ctx.save();
+        const p = iso(0, 8.7, 0); ctx.translate(p[0], p[1]); wallTransform(false);
+        ellipse(0, 118, 21, 21, "#e8dcc0");
+        ellipse(0, 118, 17.5, 17.5, "#f7f1de");
+        for (let i = 0; i < 12; i++) {
+          const a = i / 12 * Math.PI * 2;
+          ellipse(Math.sin(a) * 14.5, 118 + Math.cos(a) * 14.5, 1.3, 1.3, "#8a7a5c");
+        }
+        const now = new Date();
+        const ha = ((now.getHours() % 12) + now.getMinutes() / 60) / 12 * Math.PI * 2;
+        const ma = (now.getMinutes() + now.getSeconds() / 60) / 60 * Math.PI * 2;
+        capsule(0, 118, Math.sin(ha) * 9, 118 + Math.cos(ha) * 9, 3.4, "#3a2e28");
+        capsule(0, 118, Math.sin(ma) * 13.5, 118 + Math.cos(ma) * 13.5, 2.4, "#3a2e28");
+        ellipse(0, 118, 2.4, 2.4, "#c47b5a");
+        ctx.restore();
+      }
+
+      function drawStringLights(t) {
+        // 沿兩面牆頂垂掛的燈串
+        const runs = [
+          [iso(0, 0.4, 156), iso(0, 5, 138), iso(0, 9.6, 156)],
+          [iso(0.4, 0, 156), iso(5, 0, 138), iso(9.6, 0, 156)],
+        ];
+        for (const [a, c, b] of runs) {
+          ctx.beginPath(); ctx.moveTo(a[0], a[1]);
+          ctx.quadraticCurveTo(c[0], c[1] + 26, b[0], b[1]);
+          ctx.strokeStyle = "rgba(20,40,36,0.7)"; ctx.lineWidth = 1.6; ctx.stroke();
+          for (let i = 1; i < 12; i++) {
+            const u = i / 12, v = 1 - u;
+            const x = v * v * a[0] + 2 * v * u * c[0] + u * u * b[0];
+            const y = v * v * a[1] + 2 * v * u * (c[1] + 26) + u * u * b[1];
+            const tw = 0.65 + 0.35 * Math.sin(t * 2.4 + i * 1.7);
+            const glow = ctx.createRadialGradient(x, y + 6, 1, x, y + 6, 15);
+            glow.addColorStop(0, "rgba(255,214,140," + 0.5 * tw + ")");
+            glow.addColorStop(1, "rgba(255,214,140,0)");
+            ctx.fillStyle = glow; ctx.fillRect(x - 16, y - 10, 32, 32);
+            capsule(x, y, x, y + 4, 2, "#2c2c2c");
+            ellipse(x, y + 7, 3.4, 4.2, i % 3 ? "#ffd98c" : "#ffb37a");
+          }
+        }
+      }
+
+      function drawFloor() {
+        // 地板側面（房間像一座漂浮的小島）
+        poly([iso(0, GRID, 0), iso(GRID, GRID, 0), iso(GRID, GRID, -26), iso(0, GRID, -26)], "#7d5638");
+        poly([iso(GRID, GRID, 0), iso(GRID, 0, 0), iso(GRID, 0, -26), iso(GRID, GRID, -26)], "#96683f");
+        capsule(...iso(0, GRID, -26), ...iso(GRID, GRID, -26), 2, "rgba(0,0,0,0.25)");
+        capsule(...iso(GRID, GRID, -26), ...iso(GRID, 0, -26), 2, "rgba(0,0,0,0.25)");
+        // 木地板：沿 x 方向的木板條
+        for (let j = 0; j < GRID; j++) {
+          poly([iso(0, j), iso(GRID, j), iso(GRID, j + 1), iso(0, j + 1)],
+            j % 2 ? "#bd9163" : "#c79c6d");
+        }
+        // 板縫與錯縫
+        ctx.strokeStyle = "rgba(110,72,40,0.35)"; ctx.lineWidth = 1.2;
+        for (let j = 1; j < GRID; j++) {
+          ctx.beginPath(); ctx.moveTo(...iso(0, j)); ctx.lineTo(...iso(GRID, j)); ctx.stroke();
+        }
+        const r = rng(31);
+        ctx.strokeStyle = "rgba(110,72,40,0.28)";
+        for (let j = 0; j < GRID; j++) {
+          let x = r() * 3;
+          while (x < GRID) {
+            ctx.beginPath(); ctx.moveTo(...iso(x, j)); ctx.lineTo(...iso(x, j + 1)); ctx.stroke();
+            x += 2.4 + r() * 2.4;
+          }
+        }
+        // 地毯
+        const rug = [iso(4.1, 1.5), iso(7.9, 1.5), iso(7.9, 4.5), iso(4.1, 4.5)];
+        poly(rug, "#c47b5a");
+        poly([iso(4.35, 1.75), iso(7.65, 1.75), iso(7.65, 4.25), iso(4.35, 4.25)], "#cf8a68");
+        poly([iso(4.7, 2.1), iso(7.3, 2.1), iso(7.3, 3.9), iso(4.7, 3.9)], "#e5cfa8");
+        poly([iso(5.0, 2.4), iso(7.0, 2.4), iso(7.0, 3.6), iso(5.0, 3.6)], "#d9b98c");
+        // 懶骨頭區的圓地毯
+        const [rx, ry] = iso(3.1, 7.3);
+        ellipse(rx, ry, 92, 42, "#357068");
+        ellipse(rx, ry, 78, 35, "#3d7d72");
+        ellipse(rx, ry, 56, 25, "#357068");
+        // 靠牆的柔和陰影
+        const sh = ctx.createLinearGradient(...iso(0, 0), ...iso(2.2, 2.2));
+        sh.addColorStop(0, "rgba(60,35,15,0.20)"); sh.addColorStop(1, "rgba(60,35,15,0)");
+        poly([iso(0, 0), iso(GRID, 0), iso(GRID, GRID), iso(0, GRID)], sh);
+      }
+
+      /* ---------- 家具（各自回傳 {depth, draw} 參與深度排序） ---------- */
+      function plantEntity(x, y, s, potColor) {
+        return { depth: x + y, draw(t) {
+          const [px, py] = iso(x, y);
+          ellipse(px, py + 2, 17 * s, 6.5 * s, "rgba(60,35,15,0.25)");
+          ctx.fillStyle = potColor || "#b96f4e";
+          ctx.beginPath();
+          ctx.moveTo(px - 13 * s, py - 20 * s); ctx.lineTo(px + 13 * s, py - 20 * s);
+          ctx.lineTo(px + 10 * s, py); ctx.lineTo(px - 10 * s, py);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = shade(potColor || "#b96f4e", 0.18);
+          rr(px - 14.5 * s, py - 26 * s, 29 * s, 8 * s, 3 * s); ctx.fill();
+          const sway = Math.sin(t * 1.1 + x * 3 + y) * 0.03;
+          for (let i = 0; i < 7; i++) {
+            const a = -Math.PI / 2 + (i - 3) * 0.42 + sway;
+            const len = (34 + (i % 3) * 9) * s;
+            const lx = px + Math.cos(a) * len, ly = py - 24 * s + Math.sin(a) * len;
+            capsule(px, py - 24 * s, lx, ly, 2.4 * s, "#2f663c");
+            ellipse(lx, ly, 7.5 * s, 13 * s, i % 2 ? "#57a05e" : "#3f7d4e", a + Math.PI / 2);
+            ellipse(lx, ly, 3.5 * s, 8 * s, "rgba(255,255,255,0.14)", a + Math.PI / 2);
+          }
+        }};
+      }
+
+      function bookshelfEntity() {
+        const x = 0.08, y = 0.9, w = 0.6, d = 2.2, h = 118;
+        return { depth: boxDepth(x, y, w, d), draw() {
+          drawBox(x, y, w, d, h, "#8a5a3b");
+          // 正面（東面）書格
+          ctx.save();
+          const p = iso(x + w, y, 0); ctx.translate(p[0], p[1]); wallTransform(false);
+          const W = d * TW;
+          ctx.fillStyle = "#6e452a"; rr(4, 6, W - 8, h - 12, 3); ctx.fill();
+          for (let s = 0; s < 3; s++) {
+            const base = 14 + s * 36;
+            ctx.fillStyle = "#8a5a3b"; ctx.fillRect(4, base - 4, W - 8, 4.5);
+            for (const b of shelfBooks[s]) {
+              ctx.save();
+              if (b.lean) { ctx.translate(b.u, base); ctx.rotate(0.16); ctx.translate(-b.u, -base); }
+              ctx.fillStyle = b.c; rr(b.u, base, b.w, b.h, 1.2); ctx.fill();
+              ctx.fillStyle = "rgba(255,255,255,0.35)";
+              ctx.fillRect(b.u + 1.5, base + b.h - 6, b.w - 3, 2);
+              ctx.restore();
+            }
+          }
+          ctx.restore();
+          // 櫃頂小盆栽與相框
+          const [tx, ty] = iso(x + 0.3, y + 0.35, h);
+          ellipse(tx, ty - 4, 8, 5, "#c47b5a");
+          ellipse(tx, ty - 13, 9, 10, "#57a05e"); ellipse(tx - 7, ty - 9, 6, 7, "#3f7d4e");
+          // 櫃頂疊放的書
+          const [fx, fy] = iso(x + 0.3, y + 1.85, h);
+          ctx.fillStyle = "#5f87b0"; rr(fx - 12, fy - 7, 24, 7, 2); ctx.fill();
+          ctx.fillStyle = "#c47b5a"; rr(fx - 10, fy - 13, 20, 6, 2); ctx.fill();
+        }};
+      }
+
+      function tvEntity() {
+        const x = 0.1, y = 5.0, w = 0.6, d = 2.4, h = 34;
+        return { depth: boxDepth(x, y, w, d), draw(t) {
+          drawBox(x, y, w, d, h, "#a9744f");
+          // 櫃門線（東面）
+          ctx.save();
+          const p = iso(x + w, y, 0); ctx.translate(p[0], p[1]); wallTransform(false);
+          ctx.strokeStyle = "rgba(70,42,20,0.5)"; ctx.lineWidth = 1.6;
+          rr(8, 6, d * TW / 2 - 14, h - 12, 3); ctx.stroke();
+          rr(d * TW / 2 + 6, 6, d * TW / 2 - 14, h - 12, 3); ctx.stroke();
+          ellipse(d * TW / 2 - 12, h / 2, 2.6, 2.6, "#5c3a20");
+          ellipse(d * TW / 2 + 12, h / 2, 2.6, 2.6, "#5c3a20");
+          ctx.restore();
+          // 電視螢幕（面向 +x，播放著夕陽動畫）
+          ctx.save();
+          const sp = iso(x + 0.34, y + 0.18, 0); ctx.translate(sp[0], sp[1]); wallTransform(false);
+          const SW = 2.04 * TW, sy0 = 44, sy1 = 104;
+          ctx.fillStyle = "#22282c"; rr(-4, sy0 - 4, SW + 8, sy1 - sy0 + 8, 4); ctx.fill();
+          ctx.save(); rr(0, sy0, SW, sy1 - sy0, 3); ctx.clip();
+          const g = ctx.createLinearGradient(0, sy1, 0, sy0);
+          g.addColorStop(0, "#f2b879"); g.addColorStop(0.55, "#e88a6b"); g.addColorStop(1, "#7a6ba8");
+          ctx.fillStyle = g; ctx.fillRect(0, sy0, SW, sy1 - sy0);
+          const sunY = sy0 + 20 + Math.sin(t * 0.4) * 3;
+          ellipse(SW * 0.5, sunY, 13, 13, "#fdf3d0");
+          ctx.fillStyle = "#4a4a72";
+          ctx.beginPath(); ctx.moveTo(0, sy0);
+          for (let i = 0; i <= 8; i++) ctx.lineTo(SW * i / 8, sy0 + 12 + Math.sin(i * 1.4 + t * 0.7) * 4);
+          ctx.lineTo(SW, sy0); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#2e2e52";
+          ctx.beginPath(); ctx.moveTo(0, sy0);
+          for (let i = 0; i <= 8; i++) ctx.lineTo(SW * i / 8, sy0 + 5 + Math.cos(i * 1.1 + t * 0.5) * 3);
+          ctx.lineTo(SW, sy0); ctx.closePath(); ctx.fill();
+          // 飛鳥
+          ctx.strokeStyle = "rgba(40,36,64,0.8)"; ctx.lineWidth = 1.8; ctx.lineCap = "round";
+          for (let i = 0; i < 3; i++) {
+            const bx = ((t * 9 + i * 47) % (SW + 30)) - 15;
+            const by = sy1 - 14 - i * 7 + Math.sin(t * 3 + i) * 1.6;
+            const flap = Math.sin(t * 7 + i * 2) * 2.4;
+            ctx.beginPath();
+            ctx.moveTo(bx - 5, by + flap); ctx.quadraticCurveTo(bx, by - 2, bx + 0.5, by);
+            ctx.quadraticCurveTo(bx + 3, by - 2, bx + 6, by + flap);
+            ctx.stroke();
+          }
+          ctx.restore();
+          ctx.fillStyle = "#22282c"; ctx.fillRect(SW / 2 - 3, sy0 - 12, 6, 9);
+          ctx.restore();
+        }};
+      }
+
+      function sofaEntity() {
+        const x = 5.0, y = 0.15, w = 2.2, d = 1.0;
+        const fabric = "#cf9a4e";
+        return { depth: boxDepth(x, y, w, d), draw() {
+          const [sx, sy] = iso(x + w / 2, y + d);
+          ellipse(sx, sy + 3, 86, 17, "rgba(60,35,15,0.22)");
+          drawBox(x, y, w, d, 26, fabric);                       // 座底
+          drawBox(x, y, w, 0.34, 52, shade(fabric, -0.05));      // 靠背
+          drawBox(x, y, 0.3, d, 42, shade(fabric, -0.02));       // 左扶手
+          drawBox(x + w - 0.3, y, 0.3, d, 42, shade(fabric, -0.02)); // 右扶手
+          // 座墊
+          for (let i = 0; i < 2; i++) {
+            const cx = x + 0.36 + i * 0.78;
+            poly([iso(cx, y + 0.4, 29), iso(cx + 0.72, y + 0.4, 29),
+                  iso(cx + 0.72, y + 0.94, 29), iso(cx, y + 0.94, 29)], shade(fabric, 0.16));
+          }
+          // 靠墊（靠背正面）
+          ctx.save();
+          const p = iso(x + 0.34, y + 0.34, 0); ctx.translate(p[0], p[1]); wallTransform(true);
+          for (let i = 0; i < 2; i++) {
+            ctx.fillStyle = shade(fabric, 0.1);
+            rr(i * 0.78 * TW + 3, 27, 0.72 * TW - 6, 23, 6); ctx.fill();
+          }
+          ctx.restore();
+          // 抱枕
+          const pillow = (gx, gy, color, rot) => {
+            const [px, py] = iso(gx, gy, 34);
+            ctx.save(); ctx.translate(px, py); ctx.rotate(rot);
+            ctx.fillStyle = color; rr(-13, -13, 26, 26, 8); ctx.fill();
+            ctx.fillStyle = "rgba(255,255,255,0.18)"; rr(-13, -13, 26, 11, 8); ctx.fill();
+            ctx.restore();
+          };
+          pillow(x + 0.52, y + 0.52, "#357068", -0.16);
+          pillow(x + w - 0.52, y + 0.52, "#c47b5a", 0.14);
+          // 披毯
+          poly([iso(x + 0.02, y + 0.55, 43), iso(x + 0.32, y + 0.55, 43),
+                iso(x + 0.32, y + 1.02, 30), iso(x + 0.02, y + 1.02, 18)], "#e5d7bd");
+          poly([iso(x + 0.02, y + 1.02, 18), iso(x + 0.32, y + 1.02, 30),
+                iso(x + 0.32, y + 1.04, 12), iso(x + 0.02, y + 1.04, 2)], "#d9c9a3");
+        }};
+      }
+
+      function coffeeTableEntity() {
+        const x = 5.35, y = 2.05, w = 1.5, d = 0.85, h = 21;
+        return { depth: boxDepth(x, y, w, d), draw() {
+          const [cx, cy] = iso(x + w / 2, y + d);
+          ellipse(cx, cy + 2, 56, 13, "rgba(60,35,15,0.2)");
+          for (const [lx, ly] of [[x + 0.08, y + 0.08], [x + w - 0.08, y + 0.08], [x + 0.08, y + d - 0.08], [x + w - 0.08, y + d - 0.08]]) {
+            const [px, py] = iso(lx, ly, h - 4);
+            capsule(px, py, px, py + h - 4, 4.5, "#6e452a");
+          }
+          drawBox(x, y, w, d, h, "#a9744f");
+          drawBox(x - 0.04, y - 0.04, w + 0.08, d + 0.08, h + 3, "#b9835a");
+          // 攤開的書
+          const [bx, by] = iso(x + 0.42, y + 0.45, h + 4);
+          poly([[bx - 17, by - 4], [bx, by - 9], [bx, by + 5], [bx - 17, by + 10]], "#f7f1de");
+          poly([[bx + 17, by - 4], [bx, by - 9], [bx, by + 5], [bx + 17, by + 10]], "#efe4c8");
+          ctx.strokeStyle = "rgba(120,100,70,0.55)"; ctx.lineWidth = 1.3;
+          for (let i = 0; i < 3; i++) {
+            ctx.beginPath(); ctx.moveTo(bx - 13, by - 1 + i * 4); ctx.lineTo(bx - 3, by - 4 + i * 4); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(bx + 3, by - 4 + i * 4); ctx.lineTo(bx + 13, by - 1 + i * 4); ctx.stroke();
+          }
+          // 馬克杯（冒熱氣）
+          const [mx, my] = iso(x + 1.12, y + 0.3, h + 4);
+          ctx.fillStyle = "#c47b5a"; rr(mx - 7, my - 11, 14, 12, 3); ctx.fill();
+          ellipse(mx, my - 11, 7, 2.6, "#6e452a");
+          ctx.strokeStyle = "#c47b5a"; ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.arc(mx + 9, my - 5, 4.5, -1.2, 1.2); ctx.stroke();
+          // 小花瓶
+          const [vx, vy] = iso(x + 1.25, y + 0.62, h + 4);
+          ctx.fillStyle = "#5f87b0";
+          ctx.beginPath(); ctx.moveTo(vx - 5, vy); ctx.lineTo(vx + 5, vy); ctx.lineTo(vx + 3.4, vy - 12); ctx.lineTo(vx - 3.4, vy - 12); ctx.closePath(); ctx.fill();
+          capsule(vx, vy - 11, vx - 4, vy - 22, 2, "#3f7d4e");
+          capsule(vx, vy - 11, vx + 5, vy - 24, 2, "#3f7d4e");
+          ellipse(vx - 5, vy - 24, 4.6, 4.6, "#e8a0b4");
+          ellipse(vx + 6, vy - 26, 4.6, 4.6, "#f2c14e");
+          ellipse(vx - 5, vy - 24, 1.8, 1.8, "#fdf3d0");
+          ellipse(vx + 6, vy - 26, 1.8, 1.8, "#c47b5a");
+        }};
+      }
+
+      function sideTableEntity() {
+        const x = 4.35, y = 0.55;
+        return { depth: x + y, draw(t) {
+          const [px, py] = iso(x, y);
+          ellipse(px, py + 2, 24, 8, "rgba(60,35,15,0.22)");
+          capsule(px, py - 30, px, py, 5, "#6e452a");
+          ellipse(px, py - 1, 13, 4.5, "#8a5a3b");
+          ellipse(px, py - 31, 25, 9, "#a9744f");
+          ellipse(px, py - 33.5, 25, 9, "#c08a5c");
+          // 茶壺
+          ellipse(px - 3, py - 42, 11, 9, "#357068");
+          ellipse(px - 3, py - 50, 4, 3, "#214a44");
+          ctx.strokeStyle = "#357068"; ctx.lineWidth = 3.4; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(px - 13, py - 44); ctx.quadraticCurveTo(px - 19, py - 48, px - 17, py - 53); ctx.stroke();
+          ctx.beginPath(); ctx.arc(px + 9, py - 43, 5.5, -1.3, 1.3); ctx.stroke();
+          // 熱氣
+          ctx.strokeStyle = "rgba(255,255,255,0.55)"; ctx.lineWidth = 2;
+          for (let i = 0; i < 2; i++) {
+            const ph = t * 1.6 + i * 2.1;
+            ctx.beginPath();
+            ctx.moveTo(px - 17 + Math.sin(ph) * 2, py - 56);
+            ctx.quadraticCurveTo(px - 14 + Math.sin(ph + 1) * 3, py - 63, px - 17 + Math.sin(ph + 2) * 2, py - 70);
+            ctx.stroke();
+          }
+          // 茶杯
+          ctx.fillStyle = "#e5d7bd"; rr(px + 12, py - 40, 10, 7, 2); ctx.fill();
+        }};
+      }
+
+      function lampEntity() {
+        const x = 7.55, y = 0.55;
+        return { depth: x + y, draw(t) {
+          const [px, py] = iso(x, y);
+          ellipse(px, py + 2, 20, 7, "rgba(60,35,15,0.22)");
+          ellipse(px, py - 1, 12, 4.5, "#3a3f44");
+          capsule(px, py - 2, px, py - 96, 4, "#3a3f44");
+          const flicker = 0.92 + 0.08 * Math.sin(t * 7) * Math.sin(t * 3.1);
+          const glow = ctx.createRadialGradient(px, py - 104, 6, px, py - 104, 92);
+          glow.addColorStop(0, "rgba(255,205,130," + 0.34 * flicker + ")");
+          glow.addColorStop(1, "rgba(255,205,130,0)");
+          ctx.fillStyle = glow; ctx.fillRect(px - 95, py - 200, 190, 190);
+          ctx.fillStyle = "#f2c98a";
+          ctx.beginPath();
+          ctx.moveTo(px - 13, py - 118); ctx.lineTo(px + 13, py - 118);
+          ctx.lineTo(px + 19, py - 88); ctx.lineTo(px - 19, py - 88);
+          ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "rgba(255,244,214,0.9)";
+          ellipse(px, py - 88, 19, 5.5, "rgba(255,244,214,0.9)");
+          ellipse(px, py - 118, 13, 4, "#e0b475");
+        }};
+      }
+
+      function beanbagEntity(x, y, color) {
+        return { depth: x + y + 0.25, draw() {
+          const [px, py] = iso(x, y);
+          ellipse(px, py + 3, 34, 11, "rgba(60,35,15,0.22)");
+          ellipse(px, py - 13, 33, 21, color);
+          ellipse(px, py - 24, 24, 14, shade(color, 0.12));
+          ellipse(px, py - 27, 15, 8, shade(color, -0.1));
+          ctx.strokeStyle = "rgba(0,0,0,0.14)"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.ellipse(px, py - 16, 27, 15, 0, 0.25, Math.PI - 0.25); ctx.stroke();
+        }};
+      }
+
+      function cushionEntity(x, y, color) {
+        return { depth: x + y, draw() {
+          poly([iso(x - 0.42, y - 0.42, 9), iso(x + 0.42, y - 0.42, 9),
+                iso(x + 0.42, y + 0.42, 9), iso(x - 0.42, y + 0.42, 9)], shade(color, 0.14));
+          poly([iso(x - 0.42, y + 0.42, 9), iso(x + 0.42, y + 0.42, 9),
+                iso(x + 0.42, y + 0.42, 0), iso(x - 0.42, y + 0.42, 0)], shade(color, -0.18));
+          poly([iso(x + 0.42, y - 0.42, 9), iso(x + 0.42, y + 0.42, 9),
+                iso(x + 0.42, y + 0.42, 0), iso(x + 0.42, y - 0.42, 0)], shade(color, -0.05));
+          const [px, py] = iso(x, y, 10);
+          ellipse(px, py, 4, 2.2, shade(color, -0.22));
+        }};
+      }
+
+      function catEntity() {
+        const x = 7.3, y = 3.85;
+        return { depth: x + y, draw(t) {
+          const [px, py] = iso(x, y);
+          const breathe = Math.sin(t * 1.8) * 1.1;
+          ellipse(px, py + 2, 27, 9, "rgba(60,35,15,0.18)");
+          // 尾巴
+          ctx.strokeStyle = "#e0a458"; ctx.lineWidth = 6; ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(px + 20, py - 3);
+          ctx.quadraticCurveTo(px + 34, py - 2, px + 30 + Math.sin(t * 1.3) * 3, py - 11);
+          ctx.stroke();
+          ctx.strokeStyle = "#c47b3a"; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.moveTo(px + 31, py - 8); ctx.lineTo(px + 30 + Math.sin(t * 1.3) * 3, py - 11); ctx.stroke();
+          // 身體（蜷成一團）
+          ellipse(px, py - 10 + breathe * 0.3, 25, 14 + breathe * 0.4, "#eda95c");
+          ellipse(px - 6, py - 14 + breathe * 0.3, 17, 10, "#f4bc77");
+          // 虎斑
+          ctx.strokeStyle = "rgba(180,110,50,0.55)"; ctx.lineWidth = 3;
+          for (let i = 0; i < 3; i++) {
+            ctx.beginPath();
+            ctx.moveTo(px + 2 + i * 8, py - 22 + breathe * 0.3);
+            ctx.quadraticCurveTo(px + 5 + i * 8, py - 15, px + 2 + i * 8, py - 8);
+            ctx.stroke();
+          }
+          // 頭
+          ellipse(px - 19, py - 12, 12.5, 10.5, "#eda95c");
+          ctx.fillStyle = "#eda95c";
+          ctx.beginPath(); ctx.moveTo(px - 29, py - 19); ctx.lineTo(px - 27, py - 29); ctx.lineTo(px - 20, py - 21); ctx.closePath(); ctx.fill();
+          ctx.beginPath(); ctx.moveTo(px - 17, py - 22); ctx.lineTo(px - 12, py - 30); ctx.lineTo(px - 8, py - 20); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "#f6c9c0";
+          ctx.beginPath(); ctx.moveTo(px - 27, py - 21); ctx.lineTo(px - 26, py - 26); ctx.lineTo(px - 22, py - 21.5); ctx.closePath(); ctx.fill();
+          // 閉眼睡臉
+          ctx.strokeStyle = "#7a4a22"; ctx.lineWidth = 1.9; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.arc(px - 24, py - 13, 3.2, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+          ctx.beginPath(); ctx.arc(px - 14, py - 13, 3.2, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+          ellipse(px - 19, py - 9.5, 1.8, 1.4, "#d97b8c");
+          // Zzz
+          ctx.fillStyle = "rgba(240,248,245,0.85)";
+          ctx.font = "900 13px 'Noto Sans TC', sans-serif";
+          for (let i = 0; i < 3; i++) {
+            const ph = (t * 0.45 + i / 3) % 1;
+            ctx.globalAlpha = Math.sin(ph * Math.PI) * 0.9;
+            ctx.font = "900 " + (11 + ph * 9) + "px 'Noto Sans TC', sans-serif";
+            ctx.fillText("Z", px - 26 + ph * 14, py - 34 - ph * 26);
+          }
+          ctx.globalAlpha = 1;
+        }};
+      }
+
+      const furniture = [
+        plantEntity(0.55, 0.55, 1.25),
+        bookshelfEntity(),
+        tvEntity(),
+        sofaEntity(),
+        coffeeTableEntity(),
+        sideTableEntity(),
+        lampEntity(),
+        plantEntity(9.35, 0.6, 1.0, "#5f87b0"),
+        plantEntity(0.6, 9.35, 1.1, "#357068"),
+        beanbagEntity(2.6, 6.8, "#2e7d74"),
+        cushionEntity(3.9, 8.1, "#c97b9a"),
+        cushionEntity(8.3, 7.6, "#d9a441"),
+        catEntity(),
+      ];
+
+      /* ---------- 小人物 ---------- */
+      function makeChar(opts) {
+        return Object.assign({
+          x: 5, y: 5, path: [], speed: 2.3, phase: Math.random() * 6,
+          flip: 1, back: false, moving: false, bubble: null,
+          blinkOff: Math.random() * 4, isPlayer: false,
+          status: "online", nextThink: 0, nextTalk: 0, greetCd: 0,
+          nextStatus: 0, statusReplyCd: 0,
+          action: null, pending: null, actionCd: 0,
+          hitAt: 0, fallAt: 0, fallDir: 1, stinkUntil: 0,
+          knockVx: 0, knockVy: 0,
+        }, opts);
+      }
+      const player = makeChar({
+        id: "me", name: "小明", x: 5.2, y: 6.2, isPlayer: true,
+        outfit: "#31907f", pants: "#3c4a57", hair: "short", hairColor: "#3a2e28", skin: "#ffd9b8",
+      });
+      const npcs = [
+        makeChar({ id: "n1", name: "小橘", x: 3.4, y: 2.4, status: "online", outfit: "#e08a4c", pants: "#5a4a6b", hair: "bun", hairColor: "#6b4226", skin: "#ffe3c2" }),
+        makeChar({ id: "n2", name: "阿布", x: 8.3, y: 5.4, status: "busy", outfit: "#5f87b0", pants: "#37424e", hair: "cap", hairColor: "#2c2c34", skin: "#f2c49b" }),
+        makeChar({ id: "n3", name: "米米", x: 2.2, y: 8.3, status: "lunch", outfit: "#c97b9a", pants: "#6b4a5a", hair: "long", hairColor: "#4a2f28", skin: "#ffe9d2" }),
+      ];
+      const characters = [player, ...npcs];
+
+      function drawChar(c, t) {
+        const [px, py] = iso(c.x, c.y);
+        const speaking = c.bubble && performance.now() < c.bubble.until;
+        const bob = c.moving ? Math.abs(Math.sin(c.phase)) * 3.2
+          : Math.sin(t * 2 + c.blinkOff) * 0.9 + (speaking ? Math.abs(Math.sin(t * 9)) * 1.1 : 0);
+        const swing = c.moving ? Math.sin(c.phase) * 8 : 0;
+        ellipse(px, py + 2, 17, 6, "rgba(50,30,12,0.28)");
+
+        const nowMs = performance.now();
+        const actAge = c.action ? nowMs - c.action.at : 1e9;
+        ctx.save();
+        ctx.translate(px, py - bob);
+        // 被踹跌倒：繞腳底往側邊倒下，躺一下再爬起
+        const fallAge = nowMs - c.fallAt;
+        if (c.fallAt && fallAge < 1100) {
+          const p = fallAge < 230 ? fallAge / 230
+            : fallAge > 760 ? Math.max(0, 1 - (fallAge - 760) / 340) : 1;
+          const ease = 1 - Math.pow(1 - p, 2);
+          ctx.rotate(c.fallDir * ease * 1.18);
+        }
+        ctx.scale(c.flip, 1);
+
+        // 長髮（在身體後面）
+        if (c.hair === "long") {
+          ctx.fillStyle = c.hairColor;
+          rr(-20, -94, 40, 62, 17); ctx.fill();
+        }
+        // 腿與鞋（踹腳時前腳猛力伸出）
+        const kicking = c.action && c.action.type === "kick" && actAge < 460;
+        const kickP = kicking ? Math.sin(Math.min(actAge / 460, 1) * Math.PI) : 0;
+        capsule(-6, -27, -6 + swing, -4, 9.5, c.pants);
+        ellipse(-6 + swing + 2, -3, 7, 3.6, "#f2ede2");
+        if (kicking) {
+          const fx = 6 + kickP * 30, fy = -4 - kickP * 17;
+          capsule(6, -27, fx, fy, 9.5, shade(c.pants, -0.12));
+          ellipse(fx + 4, fy, 8, 4.2, "#e2dac8");
+          if (kickP > 0.55) { // 出腳的風切線
+            ctx.strokeStyle = "rgba(255,255,255,0.75)"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+            for (let i = 0; i < 3; i++) {
+              ctx.beginPath();
+              ctx.arc(6, -27, 30 + i * 6, -0.95 + i * 0.14, -0.35 + i * 0.14);
+              ctx.stroke();
+            }
+          }
+        } else {
+          capsule(6, -27, 6 - swing, -4, 9.5, shade(c.pants, -0.12));
+          ellipse(6 - swing + 2, -3, 7, 3.6, "#e2dac8");
+        }
+        // 後面的手臂
+        capsule(-15, -52, -20 - swing * 0.55, -33, 8.5, shade(c.outfit, -0.16));
+        ellipse(-20 - swing * 0.55, -32, 4.4, 4.4, c.skin);
+        // 身體（連帽上衣）
+        ctx.fillStyle = c.outfit; rr(-18, -61, 36, 38, 12); ctx.fill();
+        ctx.fillStyle = shade(c.outfit, 0.13); rr(-18, -61, 36, 15, 12); ctx.fill();
+        if (!c.back) {
+          ctx.fillStyle = shade(c.outfit, -0.14); rr(-9, -38, 18, 11, 4); ctx.fill(); // 口袋
+          capsule(-4, -58, -4, -50, 2.6, "#f7f1de");                                    // 帽繩
+          capsule(4, -58, 4, -50, 2.6, "#f7f1de");
+        } else {
+          ctx.fillStyle = shade(c.outfit, -0.12); rr(-11, -63, 22, 13, 6); ctx.fill(); // 背後的帽子
+        }
+        // 前面的手臂（巴頭／丟大便時大力揮動）
+        const swinging = c.action && (c.action.type === "slap" || c.action.type === "poop") && actAge < 440;
+        if (swinging) {
+          const p = Math.min(actAge / 440, 1);
+          const ang = -2.0 + (1 - Math.pow(1 - p, 2)) * 2.5; // 由後上方揮到前方
+          const hx2 = 15 + Math.cos(ang) * 27, hy2 = -52 + Math.sin(ang) * 27;
+          if (p > 0.3 && p < 0.92) { // 揮動殘影
+            ctx.strokeStyle = "rgba(255,255,255,0.65)"; ctx.lineWidth = 3; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.arc(15, -52, 27, ang - 0.55, ang - 0.08); ctx.stroke();
+            ctx.beginPath(); ctx.arc(15, -52, 21, ang - 0.45, ang - 0.05); ctx.stroke();
+          }
+          capsule(15, -52, hx2, hy2, 8.5, shade(c.outfit, -0.05));
+          ellipse(hx2, hy2, 6.2, 6.2, c.skin);
+        } else {
+          capsule(15, -52, 20 + swing * 0.55, -33, 8.5, shade(c.outfit, -0.05));
+          ellipse(20 + swing * 0.55, -32, 4.4, 4.4, c.skin);
+        }
+
+        // 頭（被巴頭後左右晃）
+        ctx.save();
+        const hitAge = nowMs - c.hitAt;
+        if (c.hitAt && hitAge < 680) {
+          const decay = 1 - hitAge / 680;
+          ctx.translate(Math.sin(hitAge / 42) * 6.5 * decay, Math.abs(Math.sin(hitAge / 55)) * -2.5 * decay);
+          ctx.rotate(Math.sin(hitAge / 48) * 0.16 * decay);
+        }
+        const hy = -78;
+        ellipse(-18.5, hy + 2, 4.6, 5.4, c.skin);
+        ellipse(18.5, hy + 2, 4.6, 5.4, c.skin);
+        ellipse(0, hy, 19.5, 18.5, c.skin);
+
+        if (c.back) {
+          // 背面：頭髮蓋住後腦
+          ctx.fillStyle = c.hairColor;
+          ctx.beginPath(); ctx.ellipse(0, hy - 2, 19.5, 18, 0, Math.PI * 0.95, Math.PI * 2.05); ctx.fill();
+          rr(-19.5, hy - 4, 39, c.hair === "long" ? 30 : 15, 8); ctx.fill();
+          if (c.hair === "bun") ellipse(0, hy - 21, 8.5, 8.5, c.hairColor);
+          if (c.hair === "cap") {
+            ctx.fillStyle = "#d9a441";
+            ctx.beginPath(); ctx.ellipse(0, hy - 6, 20, 15, 0, Math.PI, Math.PI * 2); ctx.fill();
+            rr(-20, hy - 8, 40, 6, 3); ctx.fill();
+          }
+        } else {
+          // 臉
+          const blink = ((t + c.blinkOff) % 3.7) < 0.12 ? 0.12 : 1;
+          ellipse(-7, hy + 1, 2.3, 3.4 * blink, "#33261e");
+          ellipse(7, hy + 1, 2.3, 3.4 * blink, "#33261e");
+          if (blink === 1) { ellipse(-6.2, hy - 0.4, 0.9, 1.2, "#fff"); ellipse(7.8, hy - 0.4, 0.9, 1.2, "#fff"); }
+          ellipse(-11.5, hy + 7, 4.2, 2.6, "rgba(240,140,140,0.45)");
+          ellipse(11.5, hy + 7, 4.2, 2.6, "rgba(240,140,140,0.45)");
+          if (speaking) ellipse(0, hy + 9, 3, 3.6, "#8a4a3a");
+          else {
+            ctx.strokeStyle = "#8a5a44"; ctx.lineWidth = 2; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.arc(0, hy + 6.5, 4.4, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+          }
+          // 髮型（正面）
+          ctx.fillStyle = c.hairColor;
+          if (c.hair === "short" || c.hair === "bun" || c.hair === "long") {
+            ctx.beginPath(); ctx.ellipse(0, hy - 4, 20, 16.5, 0, Math.PI * 0.98, Math.PI * 2.02); ctx.fill();
+            for (let i = -2; i <= 2; i++) ellipse(i * 7.6, hy - 12.5 + Math.abs(i) * 1.6, 5.4, 5, c.hairColor);
+            if (c.hair === "bun") {
+              ellipse(0, hy - 22, 8.5, 8.5, c.hairColor);
+              ellipse(-2.5, hy - 25, 3, 2.6, shade(c.hairColor, 0.25));
+              ellipse(0, hy - 15.5, 4.6, 3, "#c47b5a");
+            }
+            if (c.hair === "long") {
+              rr(-21, hy - 12, 7.5, 34, 3.5); ctx.fill();
+              rr(13.5, hy - 12, 7.5, 34, 3.5); ctx.fill();
+            }
+          } else if (c.hair === "cap") {
+            ctx.fillStyle = c.hairColor;
+            rr(-19.5, hy - 10, 5, 13, 2.5); ctx.fill();
+            rr(14.5, hy - 10, 5, 13, 2.5); ctx.fill();
+            ctx.fillStyle = "#d9a441";
+            ctx.beginPath(); ctx.ellipse(0, hy - 7, 20.5, 14.5, 0, Math.PI, Math.PI * 2); ctx.fill();
+            ellipse(9, hy - 8, 15, 4.6, "#c48f38");
+            ellipse(0, hy - 21, 3.4, 3, "#b97f2e");
+          }
+        }
+        ctx.restore(); // 頭部晃動
+        ctx.restore();
+      }
+
+      /* ---------- 名字牌與對話框（螢幕座標，大小固定好讀） ---------- */
+      function toScreen(x, y, z) {
+        const [wx, wy] = iso(x, y, z || 0);
+        return [originX + wx * scaleK, originY + wy * scaleK];
+      }
+      function drawNameTag(c) {
+        const [sx, sy] = toScreen(c.x, c.y, 0);
+        const st = statusOf(c);
+        ctx.font = "700 11.5px 'Noto Sans TC', sans-serif";
+        const nameW = ctx.measureText(c.name).width;
+        const w = nameW + 34;
+        ctx.fillStyle = c.isPlayer ? "rgba(23,126,112,0.88)" : "rgba(10,36,33,0.66)";
+        rr(sx - w / 2, sy + 7, w, 18, 9); ctx.fill();
+        // 狀態顏色點
+        ellipse(sx - w / 2 + 11, sy + 16, 4.2, 4.2, st.color);
+        ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(sx - w / 2 + 11, sy + 16, 4.2, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
+        ctx.fillText(c.name, sx - w / 2 + 19, sy + 16.5);
+        ctx.textAlign = "center";
+      }
+      /* 頭頂右上角的狀態小圖示徽章 */
+      function drawStatusBadge(c, t) {
+        const st = statusOf(c);
+        const [hx, hy] = toScreen(c.x, c.y, 96);
+        const bob = Math.sin(t * 2 + c.blinkOff) * 1.6;
+        const bx = hx + 27 * Math.max(scaleK, 0.6), by = hy + bob;
+        ctx.save();
+        ctx.shadowColor = "rgba(5,25,22,0.35)"; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
+        ellipse(bx, by, 12, 12, "#ffffff");
+        ctx.shadowColor = "transparent";
+        ctx.strokeStyle = st.color; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(bx, by, 11, 0, Math.PI * 2); ctx.stroke();
+        ctx.font = "12.5px 'Noto Sans TC', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(st.icon, bx, by + 0.5);
+        ctx.restore();
+      }
+      /* 被大便砸中：頭上頂著大便＋臭氣線條 */
+      function drawStink(c, t) {
+        if (performance.now() > c.stinkUntil) return;
+        const [hx, hy] = toScreen(c.x, c.y, 102);
+        const bx = hx - 27 * Math.max(scaleK, 0.6);
+        ctx.font = "23px 'Noto Sans TC', sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("💩", bx, hy + Math.sin(t * 5 + c.blinkOff) * 1.6);
+        ctx.strokeStyle = "rgba(110,160,60,0.85)"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+        for (let i = -1; i <= 1; i++) {
+          ctx.beginPath();
+          for (let s = 0; s <= 10; s++) {
+            const yy = hy - 14 - s * 2.6;
+            const xx = bx + i * 9 + Math.sin(t * 4.2 + s * 0.85 + i * 1.7) * 3.4;
+            if (s === 0) ctx.moveTo(xx, yy); else ctx.lineTo(xx, yy);
+          }
+          ctx.stroke();
+        }
+      }
+      function wrapText(text, maxW) {
+        const lines = []; let line = "";
+        for (const ch of text) {
+          if (ch === "\n") { lines.push(line); line = ""; continue; }
+          if (ctx.measureText(line + ch).width > maxW && line) { lines.push(line); line = ch; }
+          else line += ch;
+        }
+        if (line) lines.push(line);
+        return lines.slice(0, 4);
+      }
+      function drawBubble(c, now) {
+        const b = c.bubble;
+        if (!b || now > b.until) return;
+        const [hx, hy] = toScreen(c.x, c.y, 104);
+        ctx.font = "500 14.5px 'Noto Sans TC', sans-serif";
+        const lines = wrapText(b.text, 168);
+        const textW = Math.max(...lines.map(l => ctx.measureText(l).width));
+        const bw = textW + 24, bh = lines.length * 20 + 15;
+        // 彈出動畫（easeOutBack）
+        const age = clamp((now - b.shownAt) / 220, 0, 1);
+        const pop = 1 + 2.2 * Math.pow(age - 1, 3) + 1.2 * Math.pow(age - 1, 2);
+        const fade = clamp((b.until - now) / 350, 0, 1);
+        let bx = clamp(hx - bw / 2, 6, viewW - bw - 6);
+        let by = Math.max(6, hy - bh - 12);
+        ctx.save();
+        ctx.globalAlpha = fade;
+        ctx.translate(hx, by + bh); ctx.scale(pop, pop); ctx.translate(-hx, -(by + bh));
+        ctx.shadowColor = "rgba(5,25,22,0.35)"; ctx.shadowBlur = 12; ctx.shadowOffsetY = 4;
+        ctx.fillStyle = "#ffffff";
+        rr(bx, by, bw, bh, 13); ctx.fill();
+        ctx.shadowColor = "transparent";
+        // 小尾巴指向頭頂
+        const tailX = clamp(hx, bx + 16, bx + bw - 16);
+        ctx.beginPath();
+        ctx.moveTo(tailX - 7, by + bh - 1); ctx.lineTo(tailX + 7, by + bh - 1); ctx.lineTo(hx, by + bh + 10);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#1d3330"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        lines.forEach((l, i) => ctx.fillText(l, bx + bw / 2, by + 17 + i * 20));
+        ctx.restore();
+      }
+
+      /* ---------- 粒子（愛心、音符、星星） ---------- */
+      const particles = [];
+      function spawnParticles(c, chars, n) {
+        for (let i = 0; i < (n || 6); i++) {
+          particles.push({
+            x: c.x + rand(-0.25, 0.25), y: c.y + rand(-0.25, 0.25),
+            z: 78 + rand(0, 14), vz: rand(26, 44), vx: rand(-9, 9),
+            ch: pick(chars), born: performance.now(), life: rand(1300, 1900),
+            size: rand(14, 21),
+          });
+        }
+      }
+      function drawParticles(now) {
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i], age = now - p.born;
+          if (age > p.life) { particles.splice(i, 1); continue; }
+          const [sx, sy] = toScreen(p.x, p.y, p.z + p.vz * age / 1000);
+          ctx.globalAlpha = Math.sin(clamp(age / p.life, 0, 1) * Math.PI);
+          ctx.font = p.size + "px 'Noto Sans TC', sans-serif";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(p.ch, sx + p.vx * age / 1000 + Math.sin(age / 240 + i) * 4, sy);
+        }
+        ctx.globalAlpha = 1;
+      }
+
+      /* ---------- 聊天紀錄與說話 ---------- */
+      const logEl = document.getElementById("chat-log");
+      function addLog(c, text, kind) {
+        const div = document.createElement("div");
+        if (kind === "system") {
+          div.className = "msg system";
+          div.innerHTML = '<span class="text"></span>';
+          div.querySelector(".text").textContent = text;
+        } else {
+          div.className = "msg" + (c.isPlayer ? " own" : "");
+          const time = new Date().toLocaleTimeString("zh-TW", { hour: "2-digit", minute: "2-digit", hour12: false });
+          div.innerHTML =
+            '<span class="avatar"></span><div><div class="meta"><b></b> · ' + time + '</div><span class="text"></span></div>';
+          const av = div.querySelector(".avatar");
+          av.style.background = c.outfit;
+          av.textContent = c.name.slice(0, 1);
+          div.querySelector(".meta b").textContent = c.name + " " + statusOf(c).icon;
+          div.querySelector(".meta b").style.color = shade(c.outfit, -0.08);
+          div.querySelector(".text").textContent = text;
+        }
+        logEl.appendChild(div);
+        while (logEl.children.length > 90) logEl.removeChild(logEl.firstChild);
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+      function say(c, text, opts) {
+        opts = opts || {};
+        const now = performance.now();
+        c.bubble = { text, shownAt: now, until: now + clamp(2600 + text.length * 130, 3000, 7200) };
+        if (!opts.silent) addLog(c, text);
+        if (c.isPlayer && !opts.local) Net.sendMessage(text);
+      }
+
+      /* ---------- 電腦小人物的台詞與反應 ---------- */
+      const idleLines = [
+        "這張沙發坐起來超舒服的", "有人要喝茶嗎？我剛泡好 🍵", "窗外的月亮好圓喔",
+        "貓咪又睡著了，噓…", "這首歌好好聽 🎵", "今天過得好快喔",
+        "書櫃那本書我看第三遍了", "燈串亮起來好有氣氛", "懶骨頭是我的位子，誰都別搶",
+        "剛剛那個蛋糕還有剩嗎", "外面好像變冷了", "這個房間待著就不想走了",
+        "等一下要不要一起看電影？", "我新買的植物長新葉了 🌱", "週末想去哪裡走走？",
+        "阿布你帽子歪了啦", "米米唱歌超好聽的", "小橘做的餅乾還有嗎 🍪",
+        "坐地板上聊天最放鬆了", "牆上的鐘是不是慢了五分鐘",
+      ];
+      const greetLines = ["嗨！你來啦 👋", "哈囉哈囉，過來坐", "嘿，好久不見！", "你來得正好，茶剛泡好 🍵"];
+      const replyRules = [
+        [/你好|哈囉|嗨|hi|hello/i, ["你好呀 👋", "嗨嗨！今天過得好嗎", "哈囉～過來這邊坐"]],
+        [/貓/, ["貓咪在地毯上睡覺，不要吵牠喔", "牠剛剛還翻肚子，超可愛的", "噓，貓在睡覺 🐱"]],
+        [/茶|咖啡|喝/, ["我去泡！你要熱的還是冰的", "茶壺在邊桌上，自己倒別客氣 🍵", "喝茶配餅乾最棒了"]],
+        [/累|睡|睏/, ["那去懶骨頭躺一下吧", "辛苦了，休息一下再說", "我也好睏…一起耍廢"]],
+        [/哈哈|笑死|XD/i, ["哈哈哈你笑點好低", "笑到肚子痛 😂", "哈哈哈哈哈"]],
+        [/舒服|漂亮|好看|溫馨/, ["對吧！這房間我佈置超久的", "燈串是我的得意之作 ✨", "待在這裡都不想出門了"]],
+        [/再見|掰|拜拜/, ["掰掰～下次再來玩", "這麼快就要走啦，路上小心", "拜拜，記得常來坐坐 👋"]],
+        [/電影|電視/, ["電視正在播夕陽，超療癒", "等一下一起看電影好了", "我去準備爆米花 🍿"]],
+        [/吃|餓|蛋糕|餅乾/, ["冰箱裡還有蛋糕喔", "我也餓了…叫外送嗎", "小橘的餅乾在茶几上 🍪"]],
+        [/愛|喜歡/, ["我也喜歡這裡 ❤️", "嘿嘿，被你發現了", "愛你喔 ❤️"]],
+      ];
+      const genericReplies = [
+        "真的假的！", "哈哈，我懂我懂", "嗯嗯，然後呢？", "有道理欸",
+        "我剛剛也在想這件事", "喔喔，這個我有興趣", "說得也是", "欸這個好笑 😂",
+      ];
+      const statusReplyLines = {
+        busy: ["忙碌中，等等回你 💼", "收到！手邊忙完馬上回", "等我一下，這份文件快好了"],
+        meeting: ["開會中，晚點回你 🎧", "（開會中，稍後回覆）"],
+        lunch: ["我在午休，邊吃邊回 🍱", "午休中～你吃了嗎", "吃飯配聊天最棒了 🍱"],
+        dnd: ["勿擾中，晚點回你 🔕", "（勿擾模式，稍後回覆）"],
+      };
+      let replyPending = false;
+      function npcReplyTo(text) {
+        if (replyPending) return;
+        // 優先找能聊天的人（在線 > 午休 > 忙碌）；全員開會／勿擾時才由其中一位回狀態訊息
+        const available = npcs.filter(c => c.status === "online" || c.status === "lunch" || c.status === "busy");
+        if (!available.length) {
+          const c = pick(npcs);
+          const now = performance.now();
+          if (now < c.statusReplyCd) return;
+          c.statusReplyCd = now + 25000;
+          replyPending = true;
+          delay(() => {
+            say(c, pick(statusReplyLines[c.status]));
+            replyPending = false;
+          }, rand(1600, 2600));
+          return;
+        }
+        if (Math.random() > 0.82) return;
+        replyPending = true;
+        const online = available.filter(c => c.status === "online");
+        const c = pick(online.length && Math.random() < 0.75 ? online : available);
+        const rule = replyRules.find(([re]) => re.test(text));
+        let line = pick(rule ? rule[1] : genericReplies);
+        if (c.status === "busy" && Math.random() < 0.55) line = pick(statusReplyLines.busy);
+        else if (c.status === "lunch" && Math.random() < 0.4) line = pick(statusReplyLines.lunch);
+        delay(() => { say(c, "…", { silent: true }); }, rand(500, 900));
+        delay(() => {
+          say(c, line);
+          if (line.includes("❤️")) spawnParticles(c, ["❤️", "💛"], 5);
+          replyPending = false;
+        }, rand(1400, 2300));
+      }
+
+      /* ---------- 移動與 AI ---------- */
+      const keys = new Set();
+      let destMarker = null;
+      function walkTo(c, tx, ty) {
+        tx = clamp(tx, 0.45, GRID - 0.45);
+        ty = clamp(ty, 0.45, GRID - 0.45);
+        c.path = findPath(c.x, c.y, tx, ty);
+      }
+      function updateChar(c, dt, t) {
+        // 被踹退的滑動
+        if (c.knockVx || c.knockVy) {
+          const nx = clamp(c.x + c.knockVx * dt, 0.45, GRID - 0.45);
+          const ny = clamp(c.y + c.knockVy * dt, 0.45, GRID - 0.45);
+          if (pointFree(nx, c.y)) c.x = nx;
+          if (pointFree(c.x, ny)) c.y = ny;
+          const decay = Math.pow(0.0015, dt);
+          c.knockVx *= decay; c.knockVy *= decay;
+          if (Math.hypot(c.knockVx, c.knockVy) < 0.08) { c.knockVx = 0; c.knockVy = 0; }
+        }
+        // 跌倒中不能走
+        if (c.fallAt && performance.now() - c.fallAt < 1100) { c.moving = false; return; }
+        let vx = 0, vy = 0;
+        if (c.isPlayer && keys.size) {
+          c.path = [];
+          if (keys.has("up")) { vx -= 1; vy -= 1; }
+          if (keys.has("down")) { vx += 1; vy += 1; }
+          if (keys.has("left")) { vx -= 1; vy += 1; }
+          if (keys.has("right")) { vx += 1; vy -= 1; }
+          const len = Math.hypot(vx, vy);
+          if (len) {
+            vx = vx / len * c.speed * dt; vy = vy / len * c.speed * dt;
+            const nx = clamp(c.x + vx, 0.45, GRID - 0.45);
+            const ny = clamp(c.y + vy, 0.45, GRID - 0.45);
+            if (pointFree(nx, c.y)) c.x = nx;
+            if (pointFree(c.x, ny)) c.y = ny;
+            c.moving = true;
+            faceToward(c, vx, vy);
+          } else c.moving = false;
+        } else if (c.path.length) {
+          const [tx, ty] = c.path[0];
+          const dx = tx - c.x, dy = ty - c.y;
+          const dist = Math.hypot(dx, dy);
+          const step = c.speed * (c.pending ? 1.45 : 1) * dt; // 追人打鬧時跑快一點
+          if (dist <= step) {
+            c.x = tx; c.y = ty; c.path.shift();
+            if (!c.path.length) c.moving = false;
+          } else {
+            c.x += dx / dist * step; c.y += dy / dist * step;
+            c.moving = true;
+            faceToward(c, dx, dy);
+          }
+        } else c.moving = false;
+        if (c.moving) c.phase += dt * 11;
+      }
+      function faceToward(c, dx, dy) {
+        const screenDx = dx - dy;
+        if (Math.abs(screenDx) > 0.08) c.flip = screenDx > 0 ? 1 : -1;
+        if (Math.abs(dx + dy) > 0.08) c.back = (dx + dy) < 0;
+      }
+      function setNpcStatus(c, status) {
+        c.status = status;
+        if (status === "meeting" || status === "dnd") { c.path = []; c.back = false; }
+        renderPresence();
+        const st = STATUSES[status];
+        addLog(null, c.name + " 切換為「" + st.icon + " " + st.label + "」", "system");
+      }
+      function npcBrain(c, now) {
+        // 偶爾變換狀態（上班日常：在線為主，偶爾忙碌／開會／午休／勿擾）
+        if (c.nextStatus && now > c.nextStatus) {
+          c.nextStatus = now + rand(45000, 95000);
+          const pool = ["online", "online", "online", "busy", "busy", "meeting", "lunch", "dnd"]
+            .filter(s => s !== c.status);
+          setNpcStatus(c, pick(pool));
+        }
+        if (c.pending || (c.fallAt && now - c.fallAt < 1100)) return; // 追人回敬／跌倒中
+        const away = c.status === "meeting" || c.status === "dnd";
+        if (!away && !c.path.length && now > c.nextThink) {
+          c.nextThink = now + rand(2600, 7000) * (c.status === "busy" ? 1.8 : 1);
+          if (Math.random() < 0.78) {
+            // 隨機走到一個空格（偶爾走向玩家附近）
+            if (Math.random() < 0.22) {
+              // 走到玩家身邊聊天，但保持一小段距離不重疊
+              const a = rand(0, Math.PI * 2), d = rand(1.35, 2.0);
+              walkTo(c, player.x + Math.cos(a) * d, player.y + Math.sin(a) * d);
+            } else {
+              for (let tries = 0; tries < 12; tries++) {
+                const tx = rand(0.6, GRID - 0.6), ty = rand(0.6, GRID - 0.6);
+                if (pointFree(tx, ty)) { walkTo(c, tx, ty); break; }
+              }
+            }
+          } else {
+            c.back = false; // 站著發呆時面向鏡頭
+          }
+        }
+        if (now > c.nextTalk) {
+          c.nextTalk = now + rand(11000, 24000);
+          // 開會／勿擾不閒聊，忙碌很少開口
+          const talkChance = away ? 0 : c.status === "busy" ? 0.25 : 0.8;
+          if (Math.random() < talkChance && !replyPending) say(c, pick(idleLines));
+        }
+        // 玩家走近時打招呼（開會／勿擾／忙碌不打擾）
+        const d = Math.hypot(c.x - player.x, c.y - player.y);
+        if (!away && c.status !== "busy" && d < 1.7 && now > c.greetCd && player.moving) {
+          c.greetCd = now + 45000;
+          say(c, pick(greetLines));
+          spawnParticles(c, ["✨", "💛"], 4);
+        }
+      }
+
+      /* ---------- 主迴圈 ---------- */
+      /* 浮動視窗開啟時改由 PiP 視窗的 rAF 驅動，切換分頁畫面也不凍結；
+         時間一律用主視窗 performance.now()，與對話框／AI 計時保持同一時鐘。 */
+      let rafWin = window, rafId = 0;
+      function setRafWin(w) {
+        if (rafWin === w) return;
+        rafWin.cancelAnimationFrame(rafId);
+        rafWin = w;
+        rafId = rafWin.requestAnimationFrame(frame);
+      }
+      let lastTs = 0, lastMoveSent = 0, lastSentPos = [0, 0];
+      function frame() {
+        rafId = rafWin.requestAnimationFrame(frame);
+        const ts = performance.now();
+        const dt = clamp((ts - lastTs) / 1000, 0, 0.05);
+        lastTs = ts;
+        const t = ts / 1000;
+
+        for (const c of npcs) npcBrain(c, ts);
+        for (const c of characters) updatePending(c, ts);
+        for (const c of characters) updateChar(c, dt, t);
+        // 人物彼此保持距離，不疊在一起
+        for (let i = 0; i < characters.length; i++) {
+          for (let j = i + 1; j < characters.length; j++) {
+            const a = characters[i], b = characters[j];
+            const dx = b.x - a.x, dy = b.y - a.y;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 0.001 && dist < 0.62) {
+              const push = (0.62 - dist) / 2;
+              const ux = dx / dist, uy = dy / dist;
+              const ax = a.x - ux * push, ay = a.y - uy * push;
+              const bx = b.x + ux * push, by = b.y + uy * push;
+              if (pointFree(ax, ay)) { a.x = clamp(ax, 0.45, GRID - 0.45); a.y = clamp(ay, 0.45, GRID - 0.45); }
+              if (pointFree(bx, by)) { b.x = clamp(bx, 0.45, GRID - 0.45); b.y = clamp(by, 0.45, GRID - 0.45); }
+            }
+          }
+        }
+        // 玩家位置同步（預覽版 no-op，接 Firebase 時在此送出）
+        if (ts - lastMoveSent > 120 &&
+            (Math.abs(player.x - lastSentPos[0]) > 0.02 || Math.abs(player.y - lastSentPos[1]) > 0.02)) {
+          lastMoveSent = ts; lastSentPos = [player.x, player.y];
+          Net.sendMove(player.x, player.y);
+        }
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawBackdrop(t);
+        ctx.setTransform(dpr * scaleK, 0, 0, dpr * scaleK, dpr * originX, dpr * originY);
+        drawWalls(t);
+        drawFloor();
+
+        // 目的地標記
+        if (destMarker) {
+          const age = (ts - destMarker.at) / 650;
+          if (age >= 1) destMarker = null;
+          else {
+            const r = 0.12 + age * 0.34;
+            ctx.globalAlpha = 1 - age;
+            ctx.strokeStyle = "#ffe9bf"; ctx.lineWidth = 2.6;
+            ctx.beginPath();
+            const pts = [iso(destMarker.x - r, destMarker.y), iso(destMarker.x, destMarker.y - r),
+                         iso(destMarker.x + r, destMarker.y), iso(destMarker.x, destMarker.y + r)];
+            ctx.moveTo(pts[0][0], pts[0][1]);
+            pts.slice(1).forEach(p => ctx.lineTo(p[0], p[1]));
+            ctx.closePath(); ctx.stroke();
+            ctx.globalAlpha = 1;
+          }
+        }
+
+        // 家具 + 人物依深度排序繪製（遮擋正確）
+        const entities = furniture.concat(characters.map(c => ({
+          depth: c.x + c.y, draw: (tt) => drawChar(c, tt),
+        })));
+        entities.sort((a, b) => a.depth - b.depth);
+        for (const e of entities) e.draw(t);
+
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        const sorted = [...characters].sort((a, b) => (a.x + a.y) - (b.x + b.y));
+        for (const c of sorted) drawNameTag(c);
+        for (const c of sorted) drawStatusBadge(c, t);
+        for (const c of sorted) drawStink(c, t);
+        drawProjectiles(ts);
+        drawParticles(ts);
+        for (const c of sorted) drawBubble(c, ts);
+      }
+
+      /* ---------- 畫布尺寸 ---------- */
+      const stageCard = document.getElementById("stage-card");
+      function resize() {
+        const rect = stageCard.getBoundingClientRect();
+        dpr = Math.min(window.devicePixelRatio || 1, 2);
+        viewW = rect.width; viewH = rect.height;
+        canvas.width = Math.round(viewW * dpr);
+        canvas.height = Math.round(viewH * dpr);
+        // 世界範圍：x 約 -350..350，y 約 -190..360
+        scaleK = Math.min(viewW / 716, viewH / 566);
+        originX = viewW / 2;
+        originY = viewH / 2 - 82 * scaleK;
+      }
+      new ResizeObserver(resize).observe(stageCard);
+      resize();
+
+      /* ---------- 老闆鍵：瞬間切換成試算表畫面 ---------- */
+      const bossScreen = document.getElementById("boss-screen");
+      const chatTitle = document.title;
+      let bossMode = false;
+      function setBossMode(on) {
+        bossMode = on;
+        bossScreen.classList.toggle("on", on);
+        bossScreen.setAttribute("aria-hidden", String(!on));
+        document.title = on ? "2026_Q4_部門預算彙總.xlsx - Excel" : chatTitle;
+        keys.clear();
+        if (on && document.activeElement) document.activeElement.blur();
+      }
+      /* 老闆鍵切換：浮動視窗開著時先收起小視窗、主頁切試算表；
+         再按一次切回聊天室，並嘗試把浮動視窗開回來。 */
+      let pipWasOpenBeforeBoss = false;
+      function triggerBossToggle() {
+        if (!bossMode && pipWindow) {
+          pipWasOpenBeforeBoss = true;
+          closePip();
+          setBossMode(true);
+        } else {
+          setBossMode(!bossMode);
+          if (!bossMode && pipWasOpenBeforeBoss) {
+            pipWasOpenBeforeBoss = false;
+            openPip();
+          }
+        }
+      }
+      document.getElementById("boss-btn").addEventListener("click", triggerBossToggle);
+      document.getElementById("xl-zoom").addEventListener("click", triggerBossToggle);
+
+      /* 試算表內容（泛用範例數據） */
+      const money = (n) => n.toLocaleString("en-US");
+      const summaryRows = [
+        ["行銷部", "Q4 品牌推廣", 480000, 452300, "王小明", "進行中"],
+        ["業務部", "通路拓展計畫", 620000, 598750, "李小華", "進行中"],
+        ["研發部", "產品改版專案", 850000, 812400, "陳志豪", "進行中"],
+        ["行政部", "辦公設備更新", 260000, 241900, "林美玲", "已完成"],
+        ["財務部", "系統導入評估", 180000, 96500, "張家豪", "進行中"],
+        ["客服部", "服務品質提升", 150000, 138200, "劉雅婷", "進行中"],
+        ["生產部", "產線維護保養", 540000, 527600, "黃建國", "已完成"],
+        ["人資部", "教育訓練計畫", 220000, 187450, "吳佳蓉", "進行中"],
+        ["資訊部", "資安防護升級", 390000, 374800, "鄭文傑", "進行中"],
+        ["企劃部", "年度活動規劃", 310000, 264300, "許心怡", "待核准"],
+      ];
+      function summarySheet() {
+        const rows = [[
+          { v: "部門", c: "hdr" }, { v: "專案名稱", c: "hdr" }, { v: "預算", c: "hdr" },
+          { v: "實際支出", c: "hdr" }, { v: "差異", c: "hdr" }, { v: "達成率", c: "hdr" },
+          { v: "負責人", c: "hdr" }, { v: "狀態", c: "hdr" },
+        ]];
+        summaryRows.forEach((r, i) => {
+          const band = i % 2 ? " band" : "";
+          rows.push([
+            { v: r[0], c: "ctr" + band }, { v: r[1], c: band.trim() },
+            { v: money(r[2]), c: "num" + band }, { v: money(r[3]), c: "num" + band },
+            { v: money(r[2] - r[3]), c: "num" + band, f: "=C" + (i + 2) + "-D" + (i + 2) },
+            { v: (r[3] / r[2] * 100).toFixed(1) + "%", c: "num" + band, f: "=D" + (i + 2) + "/C" + (i + 2) },
+            { v: r[4], c: "ctr" + band }, { v: r[5], c: "ctr" + band },
+          ]);
+        });
+        const tb = summaryRows.reduce((s, r) => s + r[2], 0);
+        const ta = summaryRows.reduce((s, r) => s + r[3], 0);
+        const last = summaryRows.length + 1;
+        rows.push([
+          { v: "合計", c: "total ctr" }, { v: "", c: "total" },
+          { v: money(tb), c: "total num", f: "=SUM(C2:C" + last + ")" },
+          { v: money(ta), c: "total num", f: "=SUM(D2:D" + last + ")" },
+          { v: money(tb - ta), c: "total num", f: "=C" + (last + 1) + "-D" + (last + 1) },
+          { v: (ta / tb * 100).toFixed(1) + "%", c: "total num", f: "=D" + (last + 1) + "/C" + (last + 1) },
+          { v: "", c: "total" }, { v: "", c: "total" },
+        ]);
+        rows.push([]);
+        rows.push([{ v: "備註：每月 5 日前更新實際支出，差異超過 10% 需附說明。" }]);
+        return { rows, widths: [96, 168, 104, 104, 96, 84, 92, 92],
+                 sum: "平均值: " + money(Math.round(ta / summaryRows.length)) + "　計數: " + summaryRows.length + "　加總: " + money(ta) };
+      }
+      function detailSheet() {
+        const items = [
+          ["2026/12/01", "辦公用品採購", "行政", 12850, "月結"],
+          ["2026/12/02", "廣告投放費用", "行銷", 86000, "Q4 檔期"],
+          ["2026/12/03", "雲端服務月費", "資訊", 23400, ""],
+          ["2026/12/05", "員工教育訓練", "人資", 45000, "外部講師"],
+          ["2026/12/08", "設備維修保養", "生產", 67200, "定期保養"],
+          ["2026/12/10", "差旅交通費", "業務", 18960, "客戶拜訪"],
+          ["2026/12/12", "軟體授權續約", "資訊", 112000, "年度授權"],
+          ["2026/12/15", "活動場地租借", "企劃", 38000, "已付訂金"],
+          ["2026/12/16", "印刷製作費", "行銷", 27450, "型錄印製"],
+          ["2026/12/17", "水電瓦斯費", "行政", 31680, "11 月份"],
+        ];
+        const rows = [[
+          { v: "日期", c: "hdr" }, { v: "項目", c: "hdr" }, { v: "類別", c: "hdr" },
+          { v: "金額", c: "hdr" }, { v: "備註", c: "hdr" },
+        ]];
+        items.forEach((r, i) => {
+          const band = i % 2 ? " band" : "";
+          rows.push([
+            { v: r[0], c: "ctr" + band }, { v: r[1], c: band.trim() },
+            { v: r[2], c: "ctr" + band }, { v: money(r[3]), c: "num" + band },
+            { v: r[4], c: band.trim() },
+          ]);
+        });
+        const total = items.reduce((s, r) => s + r[3], 0);
+        rows.push([
+          { v: "合計", c: "total ctr" }, { v: "", c: "total" }, { v: "", c: "total" },
+          { v: money(total), c: "total num", f: "=SUM(D2:D" + (items.length + 1) + ")" },
+          { v: "", c: "total" },
+        ]);
+        return { rows, widths: [110, 190, 90, 110, 160],
+                 sum: "計數: " + items.length + "　加總: " + money(total) };
+      }
+      function scheduleSheet() {
+        const meets = [
+          ["2026/12/21", "週會", "09:30", "會議室 A", 12],
+          ["2026/12/21", "專案進度檢討", "14:00", "會議室 B", 6],
+          ["2026/12/22", "部門主管會議", "10:00", "會議室 A", 8],
+          ["2026/12/23", "客戶簡報", "15:30", "線上會議", 5],
+          ["2026/12/24", "年度預算審查", "09:00", "會議室 C", 10],
+          ["2026/12/25", "教育訓練", "13:30", "訓練教室", 24],
+          ["2026/12/28", "月度績效檢討", "10:30", "會議室 A", 9],
+          ["2026/12/29", "跨部門協調會", "14:30", "會議室 B", 7],
+        ];
+        const rows = [[
+          { v: "日期", c: "hdr" }, { v: "會議名稱", c: "hdr" }, { v: "時間", c: "hdr" },
+          { v: "地點", c: "hdr" }, { v: "與會人數", c: "hdr" },
+        ]];
+        meets.forEach((r, i) => {
+          const band = i % 2 ? " band" : "";
+          rows.push([
+            { v: r[0], c: "ctr" + band }, { v: r[1], c: band.trim() },
+            { v: r[2], c: "ctr" + band }, { v: r[3], c: "ctr" + band },
+            { v: String(r[4]), c: "num" + band },
+          ]);
+        });
+        return { rows, widths: [110, 200, 84, 120, 96], sum: "計數: " + meets.length };
+      }
+      const xlSheets = { summary: summarySheet, detail: detailSheet, schedule: scheduleSheet };
+      const xlGridWrap = document.getElementById("xl-gridwrap");
+      const xlName = document.getElementById("xl-name");
+      const xlFormula = document.getElementById("xl-formula");
+      let xlCells = new Map();
+      function renderSheet(key) {
+        const sheet = xlSheets[key]();
+        document.getElementById("xl-sum").textContent = sheet.sum;
+        const COLS = 18, ROWS = 44;
+        const letters = Array.from({ length: COLS }, (_, i) => String.fromCharCode(65 + i));
+        const tableW = 42 + Array.from({ length: COLS }, (_, i) => sheet.widths[i] || 76)
+          .reduce((s, w) => s + w, 0);
+        let html = '<table class="xl-grid" style="width:' + tableW + 'px"><colgroup><col style="width:42px">';
+        for (let i = 0; i < COLS; i++) {
+          html += '<col style="width:' + (sheet.widths[i] || 76) + 'px">';
+        }
+        html += '</colgroup><thead><tr><th class="corner"></th>';
+        letters.forEach((L, i) => { html += '<th class="colh" data-col="' + i + '">' + L + "</th>"; });
+        html += "</tr></thead><tbody>";
+        xlCells = new Map();
+        for (let r = 0; r < ROWS; r++) {
+          html += '<tr><th class="rowh" data-row="' + r + '">' + (r + 1) + "</th>";
+          for (let cIdx = 0; cIdx < COLS; cIdx++) {
+            const cell = sheet.rows[r] && sheet.rows[r][cIdx];
+            const addr = letters[cIdx] + (r + 1);
+            if (cell) xlCells.set(addr, cell);
+            html += '<td data-addr="' + addr + '" data-col="' + cIdx + '" data-row="' + r + '"' +
+              (cell && cell.c ? ' class="' + cell.c + '"' : "") + ">" +
+              (cell ? cell.v : "") + "</td>";
+          }
+          html += "</tr>";
+        }
+        html += "</tbody></table>";
+        xlGridWrap.innerHTML = html;
+        selectCell("A1");
+      }
+      function selectCell(addr) {
+        xlGridWrap.querySelectorAll("td.sel").forEach(td => td.classList.remove("sel"));
+        xlGridWrap.querySelectorAll("th.hl").forEach(th => th.classList.remove("hl"));
+        const td = xlGridWrap.querySelector('td[data-addr="' + addr + '"]');
+        if (!td) return;
+        td.classList.add("sel");
+        const colH = xlGridWrap.querySelector('th.colh[data-col="' + td.dataset.col + '"]');
+        const rowH = xlGridWrap.querySelector('th.rowh[data-row="' + td.dataset.row + '"]');
+        if (colH) colH.classList.add("hl");
+        if (rowH) rowH.classList.add("hl");
+        xlName.textContent = addr;
+        const cell = xlCells.get(addr);
+        xlFormula.textContent = cell ? (cell.f || cell.v) : "";
+      }
+      xlGridWrap.addEventListener("click", (ev) => {
+        const td = ev.target.closest("td[data-addr]");
+        if (td) selectCell(td.dataset.addr);
+      });
+      document.getElementById("xl-sheetbar").addEventListener("click", (ev) => {
+        const btn = ev.target.closest("button[data-sheet]");
+        if (!btn) return;
+        document.querySelectorAll(".xl-sheet").forEach(b => b.classList.toggle("active", b === btn));
+        renderSheet(btn.dataset.sheet);
+      });
+      renderSheet("summary");
+
+      /* ---------- 浮動視窗（Document Picture-in-Picture） ---------- */
+      const appEl = document.querySelector(".app");
+      const stageCol = document.querySelector(".stage-col");
+      const sidebarEl = document.querySelector(".sidebar");
+      const pipBtn = document.getElementById("pip-btn");
+      const bossBtn = document.getElementById("boss-btn");
+      const toastEl = document.getElementById("toast");
+      let toastTimer = 0;
+      function showToast(text) {
+        toastEl.textContent = text;
+        toastEl.classList.add("on");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("on"), 4600);
+      }
+      const pipPlaceholder = document.createElement("div");
+      pipPlaceholder.className = "pip-placeholder";
+      pipPlaceholder.innerHTML =
+        '<span class="big">🪟</span>' +
+        "<p>聊天室正在浮動視窗中<br>切換分頁或視窗都看得到，也能直接打字聊天</p>" +
+        '<button type="button">移回這個頁面</button>';
+      pipPlaceholder.querySelector("button").addEventListener("click", () => closePip());
+
+      function copyStylesTo(doc) {
+        for (const sheet of document.styleSheets) {
+          try {
+            const css = [...sheet.cssRules].map(r => r.cssText).join("\n");
+            const style = doc.createElement("style");
+            style.textContent = css;
+            doc.head.appendChild(style);
+          } catch (e) {
+            if (sheet.href) {
+              const link = doc.createElement("link");
+              link.rel = "stylesheet";
+              link.href = sheet.href;
+              doc.head.appendChild(link);
+            }
+          }
+        }
+      }
+      function updatePipLabels() {
+        pipBtn.textContent = pipWindow ? "↩ 移回原頁面" : "🪟 浮動視窗";
+        pipBtn.title = pipWindow
+          ? "把聊天室移回原頁面"
+          : "把聊天室開成浮在最上層的小視窗（Chrome / Edge）";
+        bossBtn.textContent = pipWindow ? "📊 隱藏 `" : "📊 老闆鍵 `";
+        bossBtn.title = pipWindow
+          ? "老闆鍵：收起浮動視窗並切成試算表（鍵盤按 ` 或 Esc）"
+          : "老闆鍵：切換成試算表畫面（鍵盤按 ` 或 Esc，再按一次切回）";
+      }
+      async function openPip() {
+        if (pipWindow) { pipWindow.focus(); return; }
+        if (!("documentPictureInPicture" in window)) {
+          showToast("這個瀏覽器不支援浮動視窗，請用 Chrome 或 Edge 開啟這個頁面再試一次。");
+          return;
+        }
+        let win;
+        try {
+          win = await window.documentPictureInPicture.requestWindow({ width: 420, height: 640 });
+        } catch (e) {
+          showToast("浮動視窗開啟失敗，可能是瀏覽器不支援或被封鎖；請用 Chrome 或 Edge 開啟這個頁面再試一次。");
+          return;
+        }
+        pipWindow = win;
+        win.document.documentElement.lang = "zh-Hant";
+        win.document.title = "2.5D 房間聊天室";
+        copyStylesTo(win.document);
+        win.document.body.className = "pip-body";
+        // 原頁面留一個占位說明，聊天室本體移入浮動視窗
+        appEl.insertBefore(pipPlaceholder, sidebarEl);
+        win.document.body.appendChild(stageCol);
+        updatePipLabels();
+        win.addEventListener("keydown", onKeyDown);
+        win.addEventListener("keyup", onKeyUp);
+        win.addEventListener("resize", resize);
+        win.addEventListener("pagehide", () => restoreFromPip());
+        setRafWin(win);
+        win.requestAnimationFrame(() => { resize(); });
+        win.focus();
+        const input = document.getElementById("chat-input");
+        if (input) input.focus();
+        addLog(null, "聊天室已開成浮動視窗，切換分頁也看得到；按 ` 老闆鍵可立刻隱藏", "system");
+      }
+      function restoreFromPip() {
+        if (!pipWindow) return;
+        pipWindow = null;
+        appEl.insertBefore(stageCol, sidebarEl);
+        pipPlaceholder.remove();
+        updatePipLabels();
+        setRafWin(window);
+        resize();
+      }
+      function closePip() {
+        if (!pipWindow) return;
+        const win = pipWindow;
+        restoreFromPip();
+        win.close();
+      }
+      pipBtn.addEventListener("click", () => {
+        if (pipWindow) closePip();
+        else openPip();
+      });
+
+      /* ---------- 操作：點地板走路、點人物打招呼、鍵盤 ---------- */
+      const hintEl = document.getElementById("hint");
+      canvas.addEventListener("pointerdown", (ev) => {
+        const rect = canvas.getBoundingClientRect();
+        const px = ev.clientX - rect.left, py = ev.clientY - rect.top;
+        // 先看有沒有點到電腦小人物
+        for (const c of npcs) {
+          const [sx, sy] = toScreen(c.x, c.y, 52);
+          if (Math.hypot(px - sx, py - sy) < 42 * Math.max(scaleK, 0.55)) {
+            c.back = false;
+            c.flip = player.x >= c.x ? 1 : -1;
+            if (c.status === "online") {
+              say(c, pick(greetLines));
+              spawnParticles(c, ["👋", "✨"], 4);
+            } else {
+              say(c, pick(statusReplyLines[c.status]));
+            }
+            return;
+          }
+        }
+        const wx = (px - originX) / scaleK, wy = (py - originY) / scaleK;
+        const gx = (wx / (TW / 2) + wy / (TH / 2)) / 2;
+        const gy = (wy / (TH / 2) - wx / (TW / 2)) / 2;
+        if (gx < -0.6 || gy < -0.6 || gx > GRID + 0.6 || gy > GRID + 0.6) return;
+        const tx = clamp(gx, 0.45, GRID - 0.45), ty = clamp(gy, 0.45, GRID - 0.45);
+        player.pending = null; // 手動點地板取消追人打鬧
+        walkTo(player, tx, ty);
+        destMarker = { x: tx, y: ty, at: performance.now() };
+        hintEl.classList.add("gone");
+      });
+      const keyMap = {
+        ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
+        ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
+      };
+      function onKeyDown(ev) {
+        // 老闆鍵：` 或 Esc 立刻切換（輸入框聚焦時也有效）
+        if (ev.code === "Backquote" || ev.code === "Escape") {
+          ev.preventDefault();
+          triggerBossToggle();
+          return;
+        }
+        if (bossMode) return;
+        if (ev.target.tagName === "INPUT") return; // 打字時不觸發打鬧／移動
+        if (!ev.repeat && (ev.code === "KeyZ" || ev.code === "KeyX" || ev.code === "KeyC")) {
+          triggerAction(ev.code === "KeyZ" ? "slap" : ev.code === "KeyX" ? "kick" : "poop");
+          return;
+        }
+        const k = keyMap[ev.code];
+        if (k) { player.pending = null; keys.add(k); ev.preventDefault(); hintEl.classList.add("gone"); }
+      }
+      function onKeyUp(ev) {
+        const k = keyMap[ev.code];
+        if (k) keys.delete(k);
+      }
+      window.addEventListener("keydown", onKeyDown);
+      window.addEventListener("keyup", onKeyUp);
+
+      /* ---------- 聊天送出、表情、快選句 ---------- */
+      let audioCtx = null;
+      function popSound() {
+        try {
+          audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = "sine";
+          o.frequency.setValueAtTime(620, audioCtx.currentTime);
+          o.frequency.exponentialRampToValueAtTime(940, audioCtx.currentTime + 0.09);
+          g.gain.setValueAtTime(0.06, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + 0.14);
+          o.connect(g).connect(audioCtx.destination);
+          o.start(); o.stop(audioCtx.currentTime + 0.15);
+        } catch (e) { /* 沒聲音也沒關係 */ }
+      }
+      /* ---------- 搞笑打鬧：Z 巴頭／X 踹腳／C 丟大便 ---------- */
+      let soundOn = true;
+      function synthSound(kind) {
+        if (!soundOn) return;
+        try {
+          audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const t0 = audioCtx.currentTime;
+          const noise = (dur, filterType, f0, f1, gain) => {
+            const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * dur, audioCtx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length);
+            const src = audioCtx.createBufferSource(); src.buffer = buf;
+            const flt = audioCtx.createBiquadFilter(); flt.type = filterType;
+            flt.frequency.setValueAtTime(f0, t0);
+            flt.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t0 + dur);
+            const g = audioCtx.createGain();
+            g.gain.setValueAtTime(gain, t0);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+            src.connect(flt).connect(g).connect(audioCtx.destination);
+            src.start(t0);
+          };
+          const tone = (type, f0, f1, dur, gain) => {
+            const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+            o.type = type;
+            o.frequency.setValueAtTime(f0, t0);
+            o.frequency.exponentialRampToValueAtTime(Math.max(f1, 1), t0 + dur);
+            g.gain.setValueAtTime(gain, t0);
+            g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+            o.connect(g).connect(audioCtx.destination);
+            o.start(t0); o.stop(t0 + dur + 0.02);
+          };
+          if (kind === "slap") { noise(0.09, "bandpass", 2600, 900, 0.5); tone("sine", 520, 180, 0.09, 0.18); }
+          else if (kind === "kick") { noise(0.14, "lowpass", 700, 120, 0.55); tone("sine", 150, 48, 0.2, 0.4); }
+          else if (kind === "whoosh") { noise(0.42, "bandpass", 500, 2400, 0.22); }
+          else if (kind === "splat") { noise(0.2, "lowpass", 1100, 180, 0.5); tone("sine", 320, 70, 0.22, 0.3); }
+        } catch (e) { /* 沒聲音也沒關係 */ }
+      }
+      const protestLines = {
+        slap: ["哎喲！幹嘛巴我頭 😵", "痛痛痛！我的髮型都亂了", "喂！君子動口不動手啦", "哎唷喂呀，頭好暈…", "你這傢伙，給我記住！", "巴頭會變笨的啦！"],
+        kick: ["哇啊啊——你踹我？！", "我的屁股開花了啦 🌸", "跌倒了啦，扶我起來！", "這一腳我記下了，哼", "哎喲喂，骨頭要散了", "你等著，我要告老師！"],
+        poop: ["啊啊啊這是什麼？！💩", "臭死了啦！我要去洗頭", "你居然丟大便，太過分了", "我的頭…我的頭毀了 😭", "嘔…這味道太濃了", "救命啊，有人丟大便！"],
+      };
+      const playerProtestLines = {
+        slap: ["哎喲！你還真巴回來 😵", "痛啦！好啦好啦扯平了", "喂喂喂，頭很暈欸"],
+        kick: ["哇！我跌倒了啦", "屁股好痛…扯平扯平", "你這一腳也太狠了"],
+        poop: ["啊啊啊好臭！💩", "你丟我大便？！太臭了", "救命，我要洗頭"],
+      };
+      const revengeLines = ["你給我站住！", "看我回敬你一下！", "哼，禮尚往來！", "別跑！換我了"];
+      const ACTION_RANGE = { slap: 1.3, kick: 1.3, poop: 4.6 };
+      const projectiles = [];
+
+      function nearestOther(c) {
+        let best = null, bd = 1e9;
+        for (const o of characters) {
+          if (o === c) continue;
+          const d = Math.hypot(o.x - c.x, o.y - c.y);
+          if (d < bd) { bd = d; best = o; }
+        }
+        return best;
+      }
+      function faceTarget(c, target) {
+        faceToward(c, target.x - c.x, target.y - c.y);
+      }
+      /* 玩家觸發打鬧：太遠就先跑近再出手 */
+      function triggerAction(type) {
+        if (bossMode) return;
+        const now = performance.now();
+        if (now < player.actionCd || player.pending) return;
+        const target = nearestOther(player);
+        if (!target) return;
+        const d = Math.hypot(target.x - player.x, target.y - player.y);
+        if (d <= ACTION_RANGE[type]) executeAction(player, target, type);
+        else {
+          player.pending = { type, target, until: now + 8000, lastPath: 0 };
+          chaseStep(player, now);
+        }
+      }
+      function chaseStep(c, now) {
+        const p = c.pending;
+        if (!p) return;
+        p.lastPath = now;
+        const dx = c.x - p.target.x, dy = c.y - p.target.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const stand = p.type === "poop" ? 3.4 : 0.82;
+        walkTo(c, p.target.x + dx / d * stand, p.target.y + dy / d * stand);
+      }
+      function updatePending(c, now) {
+        const p = c.pending;
+        if (!p) return;
+        if (now > p.until) {
+          c.pending = null;
+          if (c.isPlayer) say(c, "太遠了，追不到啦 😅", { silent: true, local: true });
+          return;
+        }
+        const d = Math.hypot(p.target.x - c.x, p.target.y - c.y);
+        if (d <= ACTION_RANGE[p.type]) {
+          c.pending = null;
+          c.path = [];
+          executeAction(c, p.target, p.type);
+        } else if (now - p.lastPath > 450) {
+          chaseStep(c, now);
+        }
+      }
+      function executeAction(attacker, target, type) {
+        const now = performance.now();
+        attacker.actionCd = now + 650;
+        attacker.action = { type, at: now, target };
+        attacker.back = false;
+        faceTarget(attacker, target);
+        if (type === "poop") {
+          synthSound("whoosh");
+          const d = Math.hypot(target.x - attacker.x, target.y - attacker.y);
+          projectiles.push({
+            attacker, sx: attacker.x, sy: attacker.y, target,
+            at: now + 130, dur: clamp(420 + d * 130, 520, 980),
+          });
+        } else {
+          delay(() => impact(attacker, target, type), type === "slap" ? 190 : 230);
+        }
+      }
+      function impact(attacker, target, type) {
+        const now = performance.now();
+        faceTarget(target, attacker);
+        const dx = target.x - attacker.x, dy = target.y - attacker.y;
+        const d = Math.hypot(dx, dy) || 1;
+        if (type === "slap") {
+          target.hitAt = now;
+          target.knockVx = dx / d * 1.1; target.knockVy = dy / d * 1.1;
+          synthSound("slap");
+          spawnParticles(target, ["💥", "✨", "啪！"], 6);
+        } else if (type === "kick") {
+          target.fallAt = now;
+          target.fallDir = (dx - dy) >= 0 ? 1 : -1;
+          target.path = [];
+          target.knockVx = dx / d * 3.4; target.knockVy = dy / d * 3.4;
+          synthSound("kick");
+          spawnParticles(target, ["💥", "⭐", "砰！"], 7);
+        } else if (type === "poop") {
+          target.hitAt = now;
+          target.stinkUntil = now + 4600;
+          synthSound("splat");
+          spawnParticles(target, ["💩", "💨", "噗！"], 7);
+        }
+        // 被打的反應台詞
+        if (target.isPlayer) {
+          say(target, pick(playerProtestLines[type]), { silent: true, local: true });
+        } else {
+          let line = pick(protestLines[type]);
+          if (target.status === "meeting") line = "開會中還打我？！🎧";
+          else if (target.status === "dnd") line = "都說勿擾了還來！🔕";
+          say(target, line);
+          maybeRevenge(attacker, target);
+        }
+      }
+      function maybeRevenge(attacker, victim) {
+        if (!attacker.isPlayer) return;
+        if (victim.status === "meeting" || victim.status === "dnd") return;
+        if (Math.random() > 0.38) return;
+        delay(() => {
+          if (bossMode || victim.pending) return;
+          say(victim, pick(revengeLines));
+          const type = pick(["slap", "slap", "kick", "poop"]);
+          victim.pending = { type, target: player, until: performance.now() + 8000, lastPath: 0 };
+          chaseStep(victim, performance.now());
+        }, rand(1700, 3300));
+      }
+      function drawProjectiles(now) {
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const pr = projectiles[i];
+          if (now < pr.at) continue;
+          const p = (now - pr.at) / pr.dur;
+          if (p >= 1) {
+            projectiles.splice(i, 1);
+            impact(pr.attacker, pr.target, "poop");
+            continue;
+          }
+          const x = pr.sx + (pr.target.x - pr.sx) * p;
+          const y = pr.sy + (pr.target.y - pr.sy) * p;
+          const z = 96 + Math.sin(p * Math.PI) * 78 - p * 6;
+          const [sx, sy] = toScreen(x, y, z);
+          ctx.save();
+          ctx.translate(sx, sy);
+          ctx.rotate(p * Math.PI * 5);
+          ctx.font = (21 + p * 11) + "px 'Noto Sans TC', sans-serif";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText("💩", 0, 0);
+          ctx.restore();
+        }
+      }
+      document.querySelector(".action-btns").addEventListener("click", (ev) => {
+        const btn = ev.target.closest("button[data-action]");
+        if (btn) triggerAction(btn.dataset.action);
+      });
+      const muteBtn = document.getElementById("mute-btn");
+      muteBtn.addEventListener("click", () => {
+        soundOn = !soundOn;
+        muteBtn.textContent = soundOn ? "🔊" : "🔇";
+        muteBtn.title = soundOn ? "音效開關（目前開）" : "音效開關（目前靜音）";
+      });
+
+      function playerSay(text) {
+        player.back = false;
+        say(player, text);
+        popSound();
+        npcReplyTo(text);
+      }
+      const chatForm = document.getElementById("chat-form");
+      const chatInput = document.getElementById("chat-input");
+      chatForm.addEventListener("submit", (ev) => {
+        ev.preventDefault();
+        const text = chatInput.value.trim();
+        if (!text) return;
+        chatInput.value = "";
+        playerSay(text);
+      });
+      document.getElementById("quick-row").addEventListener("click", (ev) => {
+        const btn = ev.target.closest("button");
+        if (!btn) return;
+        if (btn.dataset.emote) {
+          const emote = btn.dataset.emote;
+          playerSay(emote);
+          const map = { "👋": ["👋", "✨"], "❤️": ["❤️", "💛", "🧡"], "😂": ["😂", "✨"], "👍": ["👍", "⭐"], "🎵": ["🎵", "🎶"] };
+          spawnParticles(player, map[emote] || ["✨"], 7);
+        } else if (btn.dataset.phrase) {
+          playerSay(btn.dataset.phrase);
+        }
+      });
+
+      /* ---------- 在線名單與造型設定 ---------- */
+      const presenceEl = document.getElementById("presence");
+      function renderPresence() {
+        presenceEl.innerHTML = "";
+        for (const c of characters) {
+          const st = statusOf(c);
+          const span = document.createElement("span");
+          span.className = "person";
+          span.title = c.name + "：" + st.label + (c.isPlayer ? "（你）" : "");
+          span.innerHTML =
+            '<span class="avatar"><span class="sdot"></span></span>' +
+            '<span class="pname"></span>' +
+            '<small class="pstatus"><span class="sic"></span><span class="slab"></span></small>';
+          const av = span.querySelector(".avatar");
+          av.style.background = c.outfit;
+          av.insertBefore(document.createTextNode(c.name.slice(0, 1)), av.firstChild);
+          av.querySelector(".sdot").style.background = st.color;
+          span.querySelector(".pname").textContent = c.name + (c.isPlayer ? "（你）" : "");
+          span.querySelector(".sic").textContent = st.icon;
+          span.querySelector(".slab").textContent = st.label;
+          presenceEl.appendChild(span);
+        }
+        document.getElementById("online-count").textContent = "在線 " + characters.length + " 人";
+      }
+
+      /* ---------- 我的狀態切換 ---------- */
+      const statusBtnsEl = document.getElementById("status-btns");
+      function renderStatusBtns() {
+        statusBtnsEl.innerHTML = "";
+        for (const [key, st] of Object.entries(STATUSES)) {
+          const b = document.createElement("button");
+          b.className = "status-btn" + (player.status === key ? " sel" : "");
+          b.style.borderColor = player.status === key ? st.color : "";
+          b.style.color = player.status === key ? st.color : "";
+          b.setAttribute("aria-pressed", String(player.status === key));
+          b.innerHTML = '<span class="sdot"></span><span class="sic"></span><span></span>';
+          b.querySelector(".sdot").style.background = st.color;
+          b.querySelector(".sic").textContent = st.icon;
+          b.querySelector("span:last-child").textContent = st.label;
+          b.addEventListener("click", () => setPlayerStatus(key));
+          statusBtnsEl.appendChild(b);
+        }
+      }
+      function setPlayerStatus(key) {
+        if (player.status === key) return;
+        player.status = key;
+        const st = STATUSES[key];
+        renderStatusBtns();
+        renderPresence();
+        Net.sendStatus(key);
+        addLog(null, "你切換為「" + st.icon + " " + st.label + "」", "system");
+        player.back = false;
+        say(player, st.icon + " " + st.label, { silent: true, local: true });
+        spawnParticles(player, [st.icon, "✨"], 5);
+      }
+      renderStatusBtns();
+      function makeSwatches(elId, colors, get, set) {
+        const el = document.getElementById(elId);
+        colors.forEach((color) => {
+          const b = document.createElement("button");
+          b.className = "swatch" + (get() === color ? " sel" : "");
+          b.style.background = color;
+          b.setAttribute("aria-label", "選擇顏色 " + color);
+          b.addEventListener("click", () => {
+            set(color);
+            el.querySelectorAll(".swatch").forEach(s => s.classList.toggle("sel", s === b));
+            renderPresence();
+          });
+          el.appendChild(b);
+        });
+      }
+      makeSwatches("outfit-swatches",
+        ["#31907f", "#e08a4c", "#5f87b0", "#c97b9a", "#d9a441", "#8a6ba8", "#c45a4e", "#4a5568"],
+        () => player.outfit, (v) => { player.outfit = v; });
+      makeSwatches("hair-swatches",
+        ["#3a2e28", "#6b4226", "#b97f4e", "#2c2c34", "#8a8f98", "#c97b9a"],
+        () => player.hairColor, (v) => { player.hairColor = v; });
+      makeSwatches("skin-swatches",
+        ["#ffe9d2", "#ffd9b8", "#f2c49b", "#d99e73", "#b97a52"],
+        () => player.skin, (v) => { player.skin = v; });
+      document.getElementById("hair-seg").addEventListener("click", (ev) => {
+        const btn = ev.target.closest("button[data-hair]");
+        if (!btn) return;
+        player.hair = btn.dataset.hair;
+        document.querySelectorAll("#hair-seg button").forEach(b => b.classList.toggle("sel", b === btn));
+      });
+      const nameInput = document.getElementById("name-input");
+      nameInput.addEventListener("input", () => {
+        player.name = nameInput.value.trim() || "小明";
+        renderPresence();
+      });
+      const customizeEl = document.getElementById("customize");
+      const customizeToggle = document.getElementById("customize-toggle");
+      function setCustomize(open) {
+        customizeEl.classList.toggle("open", open);
+        customizeToggle.setAttribute("aria-expanded", String(open));
+      }
+      customizeToggle.addEventListener("click", () =>
+        setCustomize(!customizeEl.classList.contains("open")));
+      setCustomize(window.matchMedia("(min-width: 861px)").matches);
+
+      /* ---------- 開場 ---------- */
+      renderPresence();
+      Net.join();
+      addLog(null, "你走進了客廳，房間裡有三位電腦小人物陪你聊天", "system");
+      addLog(null, "小提示：下方可切換你的狀態；Z 巴頭、X 踹腳、C 丟大便（打鬧）；按「🪟 浮動視窗」可把聊天室浮在最上層；按鍵盤 ` 或 Esc 是老闆鍵，瞬間變試算表，再按一次切回", "system");
+      npcs.forEach((c, i) => {
+        c.nextThink = performance.now() + 5200 + i * 3400;
+        c.nextTalk = performance.now() + 14000 + i * 9000;
+        c.nextStatus = performance.now() + 50000 + i * 27000;
+      });
+      setTimeout(() => say(npcs[0], "嗨！點地板就可以走過來喔 👋"), 900);
+      setTimeout(() => say(npcs[2], "打字送出，對話框會跳在你頭上"), 3400);
+      rafId = rafWin.requestAnimationFrame(frame);
+    </script>
+  </body>
+</html>
