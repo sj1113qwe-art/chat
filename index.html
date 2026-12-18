@@ -101,6 +101,67 @@
         background: rgba(255, 255, 255, 0.9); color: var(--ink); border-color: var(--line);
       }
       .hint.gone { opacity: 0; transform: translateY(-6px); }
+      /* ---------- 妖獸圖鑑（點書架開啟，舞台浮層；PiP 內同樣可用） ---------- */
+      #dex-overlay {
+        position: absolute; inset: 0; z-index: 30;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(6, 24, 22, 0.55); backdrop-filter: blur(3px);
+        padding: 12px;
+      }
+      #dex-overlay[hidden] { display: none; }
+      #dex-panel {
+        width: min(700px, 100%); max-height: 100%;
+        display: flex; flex-direction: column;
+        background: var(--panel); color: var(--ink);
+        border: 1px solid var(--line); border-radius: 18px;
+        box-shadow: var(--shadow); overflow: hidden;
+      }
+      .dex-head {
+        display: flex; align-items: center; gap: 10px;
+        padding: 13px 16px 10px; border-bottom: 1px solid var(--line);
+      }
+      .dex-head h2 { margin: 0; font-size: 18px; font-weight: 900; letter-spacing: 0.04em; }
+      #dex-progress {
+        font-size: 13px; font-weight: 800; color: #8a5a1e;
+        background: #f6e3c2; border-radius: 999px; padding: 3px 11px; white-space: nowrap;
+      }
+      @media (prefers-color-scheme: dark) { #dex-progress { background: #4a3817; color: #f0cd8f; } }
+      body.pip-body:not(.pip-dark) #dex-progress { background: #f6e3c2; color: #8a5a1e; }
+      #dex-close {
+        margin-left: auto; width: 36px; height: 36px; flex: none;
+        border-radius: 50%; border: 1px solid var(--line);
+        background: var(--panel-2); color: var(--ink);
+        font-size: 15px; font-weight: 900; line-height: 1;
+      }
+      #dex-close:hover { filter: brightness(1.06); }
+      #dex-close:active { transform: scale(0.92); }
+      #dex-body { overflow-y: auto; padding: 6px 16px 14px; min-height: 0; }
+      .dex-race h3 {
+        margin: 13px 0 7px; font-size: 14px; font-weight: 900;
+        color: var(--ink-soft); letter-spacing: 0.06em;
+      }
+      .dex-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+      .dex-cell {
+        border: 1px solid var(--line); border-radius: 13px;
+        background: var(--panel-2); padding: 5px 3px 7px; text-align: center;
+      }
+      .dex-cell.got { background: color-mix(in srgb, var(--accent) 9%, var(--panel)); }
+      .dex-cell canvas { display: block; width: 100%; max-width: 92px; height: auto; margin: 0 auto; }
+      .dex-name { font-size: 13.5px; font-weight: 900; line-height: 1.3; }
+      .dex-cell.miss .dex-name { color: var(--ink-soft); }
+      .dex-stars { font-size: 10.5px; letter-spacing: 0.08em; color: #d99a2e; line-height: 1.35; }
+      .dex-cell.miss .dex-stars { color: var(--ink-soft); opacity: 0.65; }
+      .dex-foot {
+        margin: 0; padding: 9px 16px 12px; border-top: 1px solid var(--line);
+        font-size: 12.5px; color: var(--ink-soft); text-align: center;
+      }
+      @media (max-width: 560px) {
+        #dex-overlay { padding: 8px; }
+        #dex-body { padding: 4px 10px 10px; }
+        .dex-grid { gap: 5px; }
+        .dex-name { font-size: 12px; }
+        .dex-stars { font-size: 9px; }
+      }
 
       /* ---------- 輸入區 ---------- */
       .composer {
@@ -166,6 +227,33 @@
         opacity: 0.75; transition: opacity 0.15s ease;
       }
       #boss-btn:hover, #boss-btn:focus-visible { opacity: 1; }
+      /* ---------- 房間縮放按鈕（左下角，大顆好點） ---------- */
+      .zoom-ctl {
+        position: absolute; left: 12px; bottom: 12px; z-index: 6;
+        display: flex; align-items: stretch; gap: 0;
+        border-radius: 999px; overflow: hidden;
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        background: rgba(8, 32, 29, 0.62); backdrop-filter: blur(6px);
+        box-shadow: 0 6px 18px rgba(5, 25, 22, 0.3);
+      }
+      .zoom-ctl button {
+        min-width: 44px; min-height: 42px; padding: 6px 10px;
+        border: none; background: transparent; color: #eaf5f1;
+        font-size: 19px; font-weight: 900; line-height: 1;
+      }
+      .zoom-ctl button:hover { background: rgba(255, 255, 255, 0.14); }
+      .zoom-ctl button:active { background: rgba(255, 255, 255, 0.24); }
+      #zoom-reset-btn {
+        min-width: 66px; font-size: 13.5px; letter-spacing: 0.02em;
+        border-left: 1px solid rgba(255, 255, 255, 0.16);
+        border-right: 1px solid rgba(255, 255, 255, 0.16);
+      }
+      body.pip-body:not(.pip-dark) .zoom-ctl {
+        background: rgba(255, 255, 255, 0.9); border-color: var(--line);
+      }
+      body.pip-body:not(.pip-dark) .zoom-ctl button { color: var(--ink); }
+      body.pip-body:not(.pip-dark) .zoom-ctl button:hover { background: rgba(23, 59, 55, 0.08); }
+      body.pip-body:not(.pip-dark) #zoom-reset-btn { border-color: var(--line); }
 
       /* ---------- 浮動視窗按鈕與提示 ---------- */
       .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
@@ -379,6 +467,12 @@
         font-size: 12px; font-weight: 900; line-height: 20px; text-align: center;
       }
       .pip-mini-badge[hidden] { display: none; }
+      /* 妖獸口渴徽章（無未讀時才顯示，藍底 💧；有未讀時紅色數字優先） */
+      .pip-mini-badge.thirst { background: #2e86c8; }
+      body.pip-body.pip-min .pip-mini-bar.has-thirst {
+        border-color: rgba(46, 134, 200, 0.75);
+        box-shadow: 0 0 0 1px rgba(46, 134, 200, 0.35), 0 0 12px rgba(46, 134, 200, 0.28);
+      }
       /* 最新未讀訊息預覽一行小字，太長省略；展開／清未讀後隱藏 */
       .pip-mini-preview {
         font-size: 12.5px; line-height: 1.45; color: var(--ink-soft);
@@ -826,14 +920,14 @@
           <button id="pip-expand-btn" type="button" title="展開視窗" aria-label="展開浮動視窗">展開視窗</button>
         </div>
         <div class="stage-card" id="stage-card">
-          <canvas id="scene" aria-label="2.5D 房間，點地板讓小人物走過去，按住人物可以抓取拖放到任何地方，點房間中央生命樹可以澆水"></canvas>
+          <canvas id="scene" aria-label="2.5D 房間，點地板讓小人物走過去，按住人物可以抓取拖放到任何地方，點房間中央生命樹可以澆水，點左邊書架開啟妖獸圖鑑"></canvas>
           <div class="hud">
             <span class="hud-left">
               <span class="pill" id="online-pill"><span class="dot" id="online-dot"></span><span id="online-count">連線中…</span></span>
               <button class="pill" id="tree-pill" type="button" hidden title="生命樹">🌱 生命樹</button>
             </span>
             <span class="hud-right">
-              <span class="pill hint" id="hint">點地板走過去 · 按住人物抓起來亂放 · 按 ` 老闆鍵</span>
+              <span class="pill hint" id="hint">點地板走過去 · 滾輪縮放 · 拖曳平移 · 按 ` 老闆鍵</span>
               <span class="hud-btns">
                 <button id="pip-min-btn" title="縮小視窗" aria-label="縮小浮動視窗">縮小視窗</button>
                 <button id="pip-theme-btn" title="切換深色" aria-label="切換浮動視窗深色">🌙</button>
@@ -843,6 +937,23 @@
             </span>
           </div>
           <button id="boss-btn" title="老闆鍵：切換成試算表畫面（鍵盤按 ` 或 Esc，再按一次切回）" aria-label="老闆鍵，切換成試算表畫面">📊 老闆鍵 `</button>
+          <div class="zoom-ctl" role="group" aria-label="房間縮放">
+            <button id="zoom-out-btn" type="button" title="縮小房間" aria-label="縮小房間">－</button>
+            <button id="zoom-reset-btn" type="button" title="重置縮放與位置" aria-label="重置縮放"><span id="zoom-label">100%</span></button>
+            <button id="zoom-in-btn" type="button" title="放大房間" aria-label="放大房間">＋</button>
+          </div>
+          <!-- 妖獸圖鑑：點左牆書架開啟（舞台浮層，浮動視窗內也能開） -->
+          <div id="dex-overlay" hidden>
+            <div id="dex-panel" role="dialog" aria-modal="true" aria-label="妖獸圖鑑">
+              <div class="dex-head">
+                <h2>📖 妖獸圖鑑</h2>
+                <span id="dex-progress">已收集 0 / 40</span>
+                <button id="dex-close" type="button" title="關閉圖鑑（Esc）" aria-label="關閉圖鑑">✕</button>
+              </div>
+              <div id="dex-body"></div>
+              <p class="dex-foot">8 大種族 × 5 等級共 40 種，果實孵出的妖獸會自動記錄在這裡（全房間共用收集）</p>
+            </div>
+          </div>
         </div>
 
         <div class="pip-splitter" id="pip-splitter" role="separator" aria-orientation="horizontal"
@@ -1735,8 +1846,65 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       const TW = 64, TH = 32;       // 等距磚寬 / 高（世界單位）
       const WALL_H = 168;           // 牆高
       const canvas = document.getElementById("scene");
-      const ctx = canvas.getContext("2d");
+      let ctx = canvas.getContext("2d"); // 圖鑑繪製時暫時切到小 canvas
+      let treeShelfHover = false; // 滑鼠懸停書架（顯示圖鑑提示與高亮）
       let viewW = 0, viewH = 0, dpr = 1, scaleK = 1, originX = 0, originY = 0;
+      /* 房間縮放／平移（近視老花友善）：滾輪以游標為中心縮放 0.7~2.5x、
+         拖曳平移、雙指捏合、角落按鈕；比例與平移存 localStorage。
+         scaleK = baseScale × zoomK、origin = baseOrigin + pan，
+         走路／澆水／敲果實／餵妖獸／書架／抓人的座標換算全部自動跟隨。 */
+      let baseScale = 1, baseOriginX = 0, baseOriginY = 0;
+      const VIEW_KEY = "office-chatroom-view";
+      let zoomK = 1, panX = 0, panY = 0, zoomLabelEl = null, viewSaveTimer = null;
+      try {
+        const savedView = JSON.parse(localStorage.getItem(VIEW_KEY) || "null");
+        if (savedView && Number.isFinite(savedView.zoom)) {
+          zoomK = Math.min(2.5, Math.max(0.7, savedView.zoom));
+          if (Number.isFinite(savedView.panX)) panX = Math.min(2000, Math.max(-2000, savedView.panX));
+          if (Number.isFinite(savedView.panY)) panY = Math.min(2000, Math.max(-2000, savedView.panY));
+        }
+      } catch (e) { /* 預覽環境擋 localStorage：用預設 100% */ }
+      function clampPan() {
+        // 平移範圍隨倍率放寬（放大後能看到房間邊緣），但房間中心不離開畫面太遠
+        const mx = Math.max(140, viewW * (0.35 + zoomK * 0.3));
+        const my = Math.max(140, viewH * (0.35 + zoomK * 0.3));
+        panX = Math.min(mx, Math.max(-mx, panX));
+        panY = Math.min(my, Math.max(-my, panY));
+      }
+      function applyView() {
+        scaleK = baseScale * zoomK;
+        originX = baseOriginX + panX;
+        originY = baseOriginY + panY;
+        if (zoomLabelEl) zoomLabelEl.textContent = Math.round(zoomK * 100) + "%";
+      }
+      function saveView() {
+        if (viewSaveTimer) clearTimeout(viewSaveTimer);
+        viewSaveTimer = setTimeout(() => {
+          viewSaveTimer = null;
+          try {
+            localStorage.setItem(VIEW_KEY, JSON.stringify({
+              zoom: Math.round(zoomK * 1000) / 1000,
+              panX: Math.round(panX), panY: Math.round(panY),
+            }));
+          } catch (e) { /* 存不了只影響下次開啟 */ }
+        }, 250);
+      }
+      /* 以 (px,py) 為中心縮放：游標下的世界點保持不動 */
+      function zoomAt(px, py, factor) {
+        const wx = (px - originX) / scaleK, wy = (py - originY) / scaleK;
+        zoomK = Math.min(2.5, Math.max(0.7, zoomK * factor));
+        const ns = baseScale * zoomK;
+        panX = px - wx * ns - baseOriginX;
+        panY = py - wy * ns - baseOriginY;
+        clampPan(); applyView(); saveView();
+      }
+      function resetView(save) {
+        zoomK = 1; panX = 0; panY = 0;
+        applyView();
+        if (save !== false) saveView();
+      }
+      /* 標籤字級隨縮放，設上下限保持可讀 */
+      const labelScale = () => Math.min(1.6, Math.max(0.85, zoomK));
 
       function iso(x, y, z) {
         z = z || 0;
@@ -2195,6 +2363,22 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           const [tx, ty] = iso(x + 0.3, y + 0.35, h);
           ellipse(tx, ty - 4, 8, 5, "#c47b5a");
           ellipse(tx, ty - 13, 9, 10, "#57a05e"); ellipse(tx - 7, ty - 9, 6, 7, "#3f7d4e");
+          if (treeShelfHover) { // 懸停提示：金色虛線框＋圖鑑標籤
+            const [hx2, hy2] = iso(0.4, 2.0, 60);
+            ctx.save();
+            ctx.strokeStyle = "rgba(255,214,120,0.95)"; ctx.lineWidth = 2.4;
+            ctx.setLineDash([7, 6]);
+            ctx.beginPath(); ctx.ellipse(hx2, hy2, 50, 78, 0, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.font = "700 12.5px 'PingFang TC','Microsoft JhengHei',sans-serif";
+            const label = "📖 妖獸圖鑑";
+            const lw = ctx.measureText(label).width + 20;
+            ctx.fillStyle = "rgba(10,36,33,0.78)";
+            rr(hx2 - lw / 2, hy2 - 104, lw, 23, 11.5); ctx.fill();
+            ctx.fillStyle = "#ffe9bf"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+            ctx.fillText(label, hx2, hy2 - 92);
+            ctx.restore();
+          }
           // 櫃頂疊放的書
           const [fx, fy] = iso(x + 0.3, y + 1.85, h);
           ctx.fillStyle = "#5f87b0"; rr(fx - 12, fy - 7, 24, 7, 2); ctx.fill();
@@ -2485,44 +2669,99 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       /* TREE_PURE_START */
       const TREE_X = 5.3, TREE_Y = 5.3; // 房間中央（地毯前方空位，避開茶几／沙發動線）
       const TREE_THRESHOLDS = [10, 20, 30, 40, 50];
+      /* 妖獸圖鑑：8 大種族（species 0~7）× 5 等級（tier 1~5）= 40 種。
+         每族有完全不同的身體型態與移動方式（見 treeDrawPet 的八族繪製函式）：
+         獸族四足陸行、羽族懸浮飛行、水族水泡游動、靈植族漂浮、
+         蟲族爬行振翅、岩族沉重踏步、冰族滑行、影族半透明漂移。
+         tier 機率不變（40/30/18/9/3%），同等級內 8 族等機率。 */
+      const TREE_RACES = ["獸族", "羽族", "水族", "靈植族", "蟲族", "岩族", "冰族", "影族"];
       const TREE_SPECIES = [
-        // ★1（40%）
-        [{ name: "團子獸", body: "#f2c14e", belly: "#fdf3d0", ear: "round", tail: "ball", pattern: "spots" },
-         { name: "芽芽獸", body: "#7ba05b", belly: "#e8f3d8", ear: "leaf", tail: "leaf", pattern: "none" },
-         { name: "泡泡獸", body: "#7fb8d8", belly: "#e3f2fb", ear: "round", tail: "ball", pattern: "bubbles" },
-         { name: "棉花獸", body: "#f4e8ee", belly: "#ffffff", ear: "long", tail: "ball", pattern: "spots" }],
+        // ★1（40%）：獸／羽／水／靈植／蟲／岩／冰／影
+        [{ name: "團團", body: "#f0b95a", belly: "#fdf0d0", accent: "#d97b4e" },
+         { name: "圓啾啾", body: "#8ec9e8", belly: "#eef8ff", accent: "#f2a65a" },
+         { name: "泡泡魚", body: "#6fb6d9", belly: "#e3f2fb", accent: "#f29ab0" },
+         { name: "芽芽子", body: "#7ba05b", belly: "#eef6da", accent: "#57a05e" },
+         { name: "毛毛蟲", body: "#8fbf6a", belly: "#eef6da", accent: "#e88ab0" },
+         { name: "石子兒", body: "#9aa3a8", belly: "#d8dee2", accent: "#6e7a80" },
+         { name: "雪球球", body: "#f4f9fc", belly: "#ffffff", accent: "#a8d4ec" },
+         { name: "影團團", body: "#4a4460", belly: "#6a6288", accent: "#b8a8e8" }],
         // ★2（30%）
-        [{ name: "風鈴獸", body: "#a8c8a0", belly: "#f2f7e8", ear: "point", tail: "curl", pattern: "stripes" },
-         { name: "莓果獸", body: "#d97b8c", belly: "#fbe8ec", ear: "round", tail: "leaf", pattern: "spots" },
-         { name: "星砂獸", body: "#e8b45a", belly: "#fdf0d0", ear: "point", tail: "star", pattern: "stars" },
-         { name: "霧尾獸", body: "#9db8c8", belly: "#eef4f8", ear: "long", tail: "fluff", pattern: "stripes" }],
+        [{ name: "風鈴兒", body: "#e8915a", belly: "#fdf0e0", accent: "#7ba05b" },
+         { name: "翠羽兒", body: "#4fae8a", belly: "#e6f7ee", accent: "#f2c14e" },
+         { name: "霧尾金", body: "#e88aa8", belly: "#fdeef3", accent: "#f6c9d8" },
+         { name: "莓果菇", body: "#d96a7b", belly: "#fdf0e6", accent: "#f6e3c2" },
+         { name: "繭寶寶", body: "#d9c8a8", belly: "#f7efdc", accent: "#a8895a" },
+         { name: "晶簇簇", body: "#8a7f8f", belly: "#cfc4d8", accent: "#b89ad8" },
+         { name: "冰晶晶", body: "#a8d8f0", belly: "#eefaff", accent: "#ffffff" },
+         { name: "夜瞳子", body: "#3e3a56", belly: "#5a5480", accent: "#f2d06b" }],
         // ★3（18%）
-        [{ name: "月角獸", body: "#8a9ac8", belly: "#e8ecfb", ear: "point", horn: "moon", tail: "curl", pattern: "stars" },
-         { name: "焰耳獸", body: "#e08a4e", belly: "#fdeeda", ear: "flame", tail: "flame", pattern: "stripes" },
-         { name: "晶翼獸", body: "#7fc8bc", belly: "#e6f7f3", ear: "round", wing: true, tail: "ball", pattern: "bubbles" },
-         { name: "潮汐獸", body: "#4e8ab8", belly: "#dceefb", ear: "fin", tail: "fin", pattern: "stripes" }],
+        [{ name: "焰鬃獅", body: "#e08a4e", belly: "#fdeeda", accent: "#c94a2e" },
+         { name: "晶翼鳥", body: "#5fb8ac", belly: "#e6f7f3", accent: "#a8e0f0" },
+         { name: "潮汐龜", body: "#4e8ab8", belly: "#dceefb", accent: "#57a05e" },
+         { name: "月角靈", body: "#a8b8e8", belly: "#eef2ff", accent: "#f2d06b" },
+         { name: "彩翼蝶", body: "#b87fc8", belly: "#f3e6fb", accent: "#f28ab0" },
+         { name: "岩甲龜", body: "#7d8a6a", belly: "#e8ecd8", accent: "#5f6e4e" },
+         { name: "雪兔兔", body: "#eef4f8", belly: "#ffffff", accent: "#f6b8c8" },
+         { name: "蝠翼兒", body: "#5a4a7a", belly: "#8a7ab0", accent: "#e88aa8" }],
         // ★4（9%）
-        [{ name: "影月獸", body: "#5a5a8a", belly: "#d8d8ee", ear: "point", horn: "moon", wing: true, tail: "curl", pattern: "stars" },
-         { name: "雷紋獸", body: "#d8c84e", belly: "#fbf6d8", ear: "point", horn: "bolt", tail: "bolt", pattern: "stripes" },
-         { name: "花冠獸", body: "#c97b9a", belly: "#fbeef3", ear: "long", crown: "flower", tail: "fluff", pattern: "spots" },
-         { name: "雪翼獸", body: "#dcebf4", belly: "#ffffff", ear: "round", wing: true, crown: "crystal", tail: "fluff", pattern: "bubbles" }],
+        [{ name: "雷紋虎", body: "#e8c84e", belly: "#fbf6d8", accent: "#3a3a3a" },
+         { name: "雪夜梟", body: "#c8dcea", belly: "#ffffff", accent: "#8a9ac8" },
+         { name: "深海燈", body: "#3e6a9a", belly: "#b8d8ee", accent: "#ffe89a" },
+         { name: "花冠姬", body: "#c97b9a", belly: "#fbeef3", accent: "#7ba05b" },
+         { name: "甲殼郎", body: "#5a6e8a", belly: "#c8d4e4", accent: "#d94f4f" },
+         { name: "熔岩怪", body: "#6a4a42", belly: "#8a5a4a", accent: "#f2783c" },
+         { name: "冰翼鳥", body: "#9ad0ee", belly: "#f0faff", accent: "#ffffff" },
+         { name: "影月狐", body: "#4a4a72", belly: "#8a8ab8", accent: "#f2d06b" }],
         // ★5（3%）
-        [{ name: "星河獸", body: "#6a5aa8", belly: "#e6defb", ear: "point", horn: "star", wing: true, tail: "star", pattern: "stars" },
-         { name: "龍芽獸", body: "#4e9a6a", belly: "#e2f4e6", ear: "fin", horn: "antler", wing: true, tail: "fin", pattern: "stripes" },
-         { name: "夢雲獸", body: "#b89ad8", belly: "#f3ecfc", ear: "long", crown: "moon", wing: true, tail: "fluff", pattern: "bubbles" },
-         { name: "虹光獸", body: "#e88ab0", belly: "#fdf0f5", ear: "round", horn: "crystal", wing: true, tail: "rainbow", pattern: "spots" }],
+        [{ name: "星河麟", body: "#6a5aa8", belly: "#e6defb", accent: "#f2d06b" },
+         { name: "虹光鳳", body: "#e88ab0", belly: "#fdf0f5", accent: "#f2a65a" },
+         { name: "龍芽兒", body: "#4e9a6a", belly: "#e2f4e6", accent: "#f2d06b" },
+         { name: "夢雲兒", body: "#b89ad8", belly: "#f3ecfc", accent: "#ffffff" },
+         { name: "星塵蛾", body: "#8a7ab8", belly: "#e6defb", accent: "#ffe89a" },
+         { name: "山神爺", body: "#7a8a72", belly: "#e8f0dc", accent: "#57a05e" },
+         { name: "極光鹿", body: "#7ab8c8", belly: "#eefaff", accent: "#a8f0c8" },
+         { name: "夢魘馬", body: "#3a3450", belly: "#5a5480", accent: "#c86ad9" }],
       ];
       const treeSpeciesOf = (pet) => TREE_SPECIES[pet.tier - 1][pet.species];
+      const treeLabelOf = (tier, species) =>
+        TREE_RACES[species] + "・" + TREE_SPECIES[tier - 1][species].name;
+      const treePetLabel = (pet) => treeLabelOf(pet.tier, pet.species);
+      /* 自然老化四階段（依 bornAt 年齡，30 小時一生）：
+         幼年 0~6h 體型 0.7 大眼活潑、成長期 6~15h 0.9、成年 15~24h 1.1 全盛、
+         老年 24~30h 1.0 灰白慢動作常打盹。體型在邊界後 15 分鐘平滑過渡，不瞬間跳大。 */
+      const TREE_AGE_STAGES = [
+        { key: "baby", label: "幼年", fromH: 0, scale: 0.7, eyeK: 1.35, speedK: 1.35, glowK: 0.5 },
+        { key: "growing", label: "成長期", fromH: 6, scale: 0.9, eyeK: 1.15, speedK: 1.1, glowK: 0.8 },
+        { key: "adult", label: "成年", fromH: 15, scale: 1.1, eyeK: 1, speedK: 1, glowK: 1.3 },
+        { key: "elder", label: "老年", fromH: 24, scale: 1.0, eyeK: 0.92, speedK: 0.6, glowK: 0.7 },
+      ];
+      function treeAgeStageOf(pet, now) {
+        const ageH = Math.max(0, (now - pet.bornAt) / 3600000);
+        let idx = 0;
+        for (let i = 0; i < TREE_AGE_STAGES.length; i++) {
+          if (ageH >= TREE_AGE_STAGES[i].fromH) idx = i;
+        }
+        const st = TREE_AGE_STAGES[idx];
+        let scale = st.scale;
+        if (idx > 0) { // 邊界後 15 分鐘由上一階段體型平滑長到本階段
+          const u = (ageH - st.fromH) / 0.25;
+          if (u < 1) scale = TREE_AGE_STAGES[idx - 1].scale +
+            (st.scale - TREE_AGE_STAGES[idx - 1].scale) * Math.max(0, u);
+        }
+        return { key: st.key, label: st.label, index: idx, ageH,
+          scale, eyeK: st.eyeK, speedK: st.speedK, glowK: st.glowK };
+      }
       function treeRollTier(r) {
         const v = r == null ? Math.random() : r;
         return v < 0.40 ? 1 : v < 0.70 ? 2 : v < 0.88 ? 3 : v < 0.97 ? 4 : 5;
       }
-      function treeNewSeed(cycle) {
+      function treeNewSeed(cycle, collected) {
         return {
           phase: "tree", waters: 0,
           threshold: TREE_THRESHOLDS[(Math.random() * TREE_THRESHOLDS.length) | 0],
           fruitHits: 0, fruitNeed: 8 + ((Math.random() * 8) | 0),
           pet: null, cycle: cycle || 1,
+          collected: Array.isArray(collected) ? collected.slice(0, 40) : [],
         };
       }
       function treeStageOf(state) {
@@ -2549,7 +2788,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (s.phase === "pet") {
           const p = s.pet;
           if (!p || typeof p !== "object" || Array.isArray(p)) return null;
-          if (!treeIsInt(p.tier, 1, 5) || !treeIsInt(p.species, 0, 3)) return null;
+          if (!treeIsInt(p.tier, 1, 5) || !treeIsInt(p.species, 0, 7)) return null;
           if (!treeIsInt(p.hp, 0, 5)) return null;
           if (!treeIsTs(p.bornAt) || !treeIsTs(p.lastDrinkAt) ||
               !treeIsTs(p.lastHpAt) || !treeIsTs(p.lastSettleAt)) return null;
@@ -2559,15 +2798,29 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             tier: p.tier, species: p.species, hp: p.hp,
             bornAt: p.bornAt, lastDrinkAt: p.lastDrinkAt,
             lastHpAt: p.lastHpAt, lastSettleAt: p.lastSettleAt,
-            dayMs: Number.isFinite(p.dayMs) ? clamp(p.dayMs, 0, 3600000) : 0,
+            dayMs: Number.isFinite(p.dayMs) ? clamp(p.dayMs, 0, 7200000) : 0,
             wakeDate: p.wakeDate || null,
             thirstHits: treeIsInt(p.thirstHits, 0, 100) ? p.thirstHits : 0,
             thirstWarnedFor: Number.isFinite(p.thirstWarnedFor) ? p.thirstWarnedFor : null,
+            // 老化階段公告進度；舊資料無此欄位時以目前年齡為準，不補發舊公告
+            ageStage: treeIsInt(p.ageStage, 0, 3)
+              ? p.ageStage : treeAgeStageOf(p, Date.now()).index,
           };
+        }
+        // 圖鑑收集：舊 state 無 collected 視為空陣列（下次寫入補上）；
+        // 格式 "tier-species"（tier 1~5、species 0~7），去重、上限 40，不合格式的剔除
+        if (s.collected != null && !Array.isArray(s.collected)) return null;
+        const collected = [];
+        for (const key of s.collected || []) {
+          if (typeof key === "string" && /^[1-5]-[0-7]$/.test(key) && !collected.includes(key)) {
+            collected.push(key);
+            if (collected.length >= 40) break;
+          }
         }
         return {
           phase: s.phase, waters: s.waters, threshold: s.threshold,
           fruitHits: s.fruitHits, fruitNeed: s.fruitNeed, pet, cycle: s.cycle,
+          collected,
         };
       }
       /* 台灣時間（Asia/Taipei，Intl 取得）；白天 9:00~17:00，夜晚睡眠 */
@@ -2606,7 +2859,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       /* 妖獸結算：就地修改 state clone，回傳 {changed, events, anim, departed, ghost}。
          changed 只計「有意義」變化（扣心／恢復／口渴提醒／離開／wakeDate），
          純時鐘推進不寫入，下次結算由舊時間點重算即可，避免每 5 秒寫一次。 */
-      function treeSettleState(state, now) {
+      function treeSettleState(state, now, opts) {
+        opts = opts || {};
         const out = { changed: false, events: [], anim: null, departed: false, ghost: null };
         if (!state || state.phase !== "pet" || !state.pet) return out;
         const pet = state.pet;
@@ -2618,21 +2872,23 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           if (pet.thirstWarnedFor) pet.thirstWarnedFor += night;
         }
         const daytime = treeIsDaytime(now);
-        // 早上 9:00 醒來恢復 1 顆心（每日一次；出生在白天不算睡過）
+        // 早上 9:00 醒來恢復 2 顆心（上限 5，每日一次；出生在白天不算睡過）
         if (daytime && pet.wakeDate !== treeDateKey(now)) {
           const p = treeTaipeiParts(now);
           const today9 = Date.UTC(p.y, p.m - 1, p.d, 9) - 8 * TREE_HOUR;
           if (pet.bornAt < today9 && pet.hp > 0 && pet.hp < 5) {
-            pet.hp += 1;
-            out.events.push({ kind: "system", text: "🌅 " + name + " 睡醒了，恢復 1 顆心（" + "❤️".repeat(pet.hp) + "）" });
+            const gained = Math.min(2, 5 - pet.hp);
+            pet.hp += gained;
+            out.events.push({ kind: "system", text: "🌅 " + name + " 睡醒了，恢復 " + gained + " 顆心（" + "❤️".repeat(pet.hp) + "）" });
           }
           pet.wakeDate = treeDateKey(now);
           out.changed = true;
         }
-        // 白天每滿 1 小時扣 1/5（1 顆心）；未滿的白天進度 dayMs 跨夜保留
+        // 白天每滿 2 小時扣 1 顆心（9 點誕生約在 11/13/15/17 點各扣 1）；
+        // 未滿的白天進度 dayMs 跨夜保留，夜晚睡眠不扣
         const totalDay = pet.dayMs + treeDaytimeMs(pet.lastHpAt, now);
-        const deductions = Math.floor(totalDay / TREE_HOUR);
-        pet.dayMs = totalDay % TREE_HOUR;
+        const deductions = Math.floor(totalDay / (2 * TREE_HOUR));
+        pet.dayMs = totalDay % (2 * TREE_HOUR);
         pet.lastHpAt = now;
         pet.lastSettleAt = now;
         if (deductions > 0 && pet.hp > 0) {
@@ -2662,19 +2918,36 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             }
           }
         }
-        // HP 歸零或滿 30 小時：化作光點離開，隨即新種子下一輪
-        if (pet.hp <= 0 || now - pet.bornAt >= 30 * TREE_HOUR) {
+        // 老化階段切換公告（離線跳多階段只公告最新階段；即將離開則不公告）
+        const ageStage = treeAgeStageOf(pet, now);
+        const willDepart = pet.hp <= 0 || now - pet.bornAt >= 30 * TREE_HOUR;
+        if (!willDepart && ageStage.index > (pet.ageStage || 0)) {
+          pet.ageStage = ageStage.index;
+          out.changed = true;
+          out.events.push({ kind: "system", text:
+            ageStage.key === "growing" ? "🌱 " + name + " 長大了，進入成長期！"
+            : ageStage.key === "adult" ? "✨ " + name + " 長成成年了，正是最有活力的時候！"
+            : "🍂 " + name + " 進入老年期了，多陪陪牠。" });
+        }
+        // HP 歸零或滿 30 小時自然老化：化作光點離開，隨即新種子下一輪。
+        // opts.memorial＝進房結算才發現牠已在大家不在時離開，改紀念式公告（圖鑑保留）
+        if (willDepart) {
+          const natural = now - pet.bornAt >= 30 * TREE_HOUR;
           out.departed = true;
           out.changed = true;
           out.anim = "depart";
-          out.ghost = { tier: pet.tier, species: pet.species };
+          out.ghost = { tier: pet.tier, species: pet.species, age: ageStage.index };
           out.events.push({
             kind: "system",
-            text: pet.hp <= 0
-              ? "✨ " + name + " 體力耗盡，化作光點離開了…房間中央冒出一顆新的生命樹種子 🌱"
-              : "✨ " + name + " 陪了大家 30 小時，化作光點離開了…房間中央冒出一顆新的生命樹種子 🌱",
+            text: opts.memorial
+              ? (natural
+                ? "🍂 在大家不在的時候，" + name + " 走完了一生，化作光點回到生命樹，謝謝大家的照顧…房間中央冒出一顆新的生命樹種子 🌱"
+                : "✨ 在大家不在的時候，" + name + " 化作光點離開了，謝謝大家的照顧…房間中央冒出一顆新的生命樹種子 🌱")
+              : natural
+                ? "🍂 " + name + " 走完了一生，化作光點回到生命樹…房間中央冒出一顆新的生命樹種子 🌱"
+                : "✨ " + name + " 體力耗盡，化作光點離開了…房間中央冒出一顆新的生命樹種子 🌱",
           });
-          Object.assign(state, treeNewSeed(state.cycle + 1));
+          Object.assign(state, treeNewSeed(state.cycle + 1, state.collected));
         }
         return out;
       }
@@ -2734,7 +3007,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           if (!valid) return { ok: false, errorKind: "invalid", state: null };
           const now = Date.now();
           const next = treeClone(valid);
-          const settle = treeSettleState(next, now);
+          const settle = treeSettleState(next, now, { memorial: !!opts.memorial });
           let result;
           if (settle.departed || opts.settleOnly) {
             result = { changed: settle.changed, events: settle.events, anim: settle.anim, ghost: settle.ghost };
@@ -2759,44 +3032,114 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       /* TREE_PURE_END */
 
       /* ---------- 個人澆水機會：掛機滿 10 分鐘 +1，上限 5 ----------
-         時間戳計算（背景／浮動／縮小都累積）；sessionStorage 保存，
-         重新整理保留、關分頁清空；「離開並清除」主動清空。 */
-      const TREE_WATER_KEY = "office-chatroom-tree-water";
+         同一瀏覽器多分頁共用一份（localStorage 共享紀錄＋storage 事件同步）：
+         機會數與下次獲得時間（nextAt）跨分頁一致，任一分頁澆水其他分頁同步扣減，
+         開多分頁不會刷出多份。活躍分頁每 5 秒寫心跳（heartbeatAt）；心跳中斷
+         超過 75 秒（關瀏覽器／全部分頁離開）視為不在房間，nextAt 往後平移凍結，
+         離開期間不累積。「離開並清除」一併清掉共享紀錄。 */
+      /* TREE_WATER_START */
+      const TREE_WATER_KEY = "office-chatroom-tree-water-shared";
+      const TREE_WATER_SESSION_KEY = "office-chatroom-tree-water"; // 舊版 sessionStorage，遷移後移除
       const TREE_WATER_MS = 10 * TREE_MIN, TREE_WATER_MAX = 5;
-      let treeWater = { chances: 0, progressMs: 0, lastTickAt: Date.now() };
-      try {
-        const saved = JSON.parse(sessionStorage.getItem(TREE_WATER_KEY) || "null");
-        if (saved && treeIsInt(saved.chances, 0, TREE_WATER_MAX) &&
-            Number.isFinite(saved.progressMs)) {
-          treeWater.chances = saved.chances;
-          treeWater.progressMs = clamp(saved.progressMs, 0, TREE_WATER_MS);
-        }
-      } catch (e) { /* 預覽環境擋 sessionStorage：只存記憶體 */ }
-      function treeSaveWater() {
+      const TREE_WATER_HEARTBEAT_MS = 5000, TREE_WATER_STALE_MS = 75000;
+      let treeWater = { chances: 0, nextAt: null, heartbeatAt: 0 };
+      function treeWaterParse(raw) {
         try {
-          sessionStorage.setItem(TREE_WATER_KEY, JSON.stringify({
-            chances: treeWater.chances, progressMs: Math.round(treeWater.progressMs),
-          }));
-        } catch (e) { /* 存不了只影響重新整理保留 */ }
+          const v = JSON.parse(raw || "null");
+          if (v && treeIsInt(v.chances, 0, TREE_WATER_MAX) &&
+              (v.nextAt == null || Number.isFinite(v.nextAt)) &&
+              Number.isFinite(v.heartbeatAt)) {
+            return { chances: v.chances, nextAt: v.nextAt, heartbeatAt: v.heartbeatAt };
+          }
+        } catch (e) { /* 資料損壞視為無紀錄 */ }
+        return null;
       }
+      function treeWaterReadShared() {
+        try { return treeWaterParse(localStorage.getItem(TREE_WATER_KEY)); }
+        catch (e) { return null; } // 預覽環境擋 localStorage：只存記憶體
+      }
+      function treeWaterWriteShared() {
+        try { localStorage.setItem(TREE_WATER_KEY, JSON.stringify(treeWater)); }
+        catch (e) { /* 存不了只影響跨分頁同步 */ }
+      }
+      /* 以共享紀錄為準同步本分頁鏡像（其他分頁寫入後 storage 事件也會觸發） */
+      function treeWaterSync() {
+        const shared = treeWaterReadShared();
+        if (shared) treeWater = shared;
+        return treeWater;
+      }
+      // 初始化：優先讀共享紀錄；沒有才遷移舊版 sessionStorage 的機會與進度
+      (function treeWaterInit() {
+        if (treeWaterReadShared()) { treeWaterSync(); return; }
+        try {
+          const saved = JSON.parse(sessionStorage.getItem(TREE_WATER_SESSION_KEY) || "null");
+          if (saved && treeIsInt(saved.chances, 0, TREE_WATER_MAX) &&
+              Number.isFinite(saved.progressMs)) {
+            treeWater.chances = saved.chances;
+            treeWater.nextAt = saved.chances >= TREE_WATER_MAX ? null
+              : Date.now() + (TREE_WATER_MS - clamp(saved.progressMs, 0, TREE_WATER_MS));
+            treeWater.heartbeatAt = Date.now();
+            treeWaterWriteShared();
+          }
+          sessionStorage.removeItem(TREE_WATER_SESSION_KEY);
+        } catch (e) { /* 預覽環境擋 storage：只存記憶體 */ }
+      })();
       const treeWaterActive = () => unlocked && !gatePreviewOnly && Net.connected;
       function treeAccrueWater() {
+        treeWaterSync(); // 先同步其他分頁的最新機會數／下次時間
+        if (!treeWaterActive()) return;
         const now = Date.now();
-        const elapsed = now - treeWater.lastTickAt;
-        treeWater.lastTickAt = now;
-        if (elapsed <= 0 || !treeWaterActive()) return;
-        if (treeWater.chances >= TREE_WATER_MAX) { treeWater.progressMs = 0; return; }
-        treeWater.progressMs += elapsed;
-        while (treeWater.progressMs >= TREE_WATER_MS && treeWater.chances < TREE_WATER_MAX) {
-          treeWater.progressMs -= TREE_WATER_MS;
-          treeWater.chances += 1;
-          showToast("💧 獲得 1 次澆水機會（共 " + treeWater.chances + " 次），點房間中央的生命樹澆水");
+        let changed = false, gained = 0;
+        // 心跳中斷太久＝期間沒有任何分頁在房間掛機：凍結倒數，不補發離開期間的機會
+        if (treeWater.heartbeatAt && now - treeWater.heartbeatAt > TREE_WATER_STALE_MS &&
+            treeWater.nextAt) {
+          treeWater.nextAt += now - treeWater.heartbeatAt;
+          changed = true;
         }
-        if (treeWater.chances >= TREE_WATER_MAX) treeWater.progressMs = 0;
-        treeSaveWater();
+        if (treeWater.chances >= TREE_WATER_MAX) {
+          if (treeWater.nextAt) { treeWater.nextAt = null; changed = true; }
+        } else {
+          if (!treeWater.nextAt) { treeWater.nextAt = now + TREE_WATER_MS; changed = true; }
+          while (treeWater.chances < TREE_WATER_MAX && now >= treeWater.nextAt) {
+            treeWater.chances += 1;
+            gained += 1;
+            treeWater.nextAt = treeWater.chances >= TREE_WATER_MAX
+              ? null : treeWater.nextAt + TREE_WATER_MS;
+            changed = true;
+          }
+        }
+        if (now - treeWater.heartbeatAt >= TREE_WATER_HEARTBEAT_MS) {
+          treeWater.heartbeatAt = now;
+          changed = true;
+        }
+        if (changed) treeWaterWriteShared();
+        if (gained > 0 && !document.hidden &&
+            !(typeof bossMode !== "undefined" && bossMode)) {
+          showToast("💧 獲得 " + gained + " 次澆水機會（共 " + treeWater.chances +
+            " 次），點房間中央的生命樹澆水");
+        }
+      }
+      /* 澆水扣減：先同步最新共享值再扣，寫回後其他分頁經 storage 事件同步 */
+      function treeSpendWater() {
+        treeWaterSync();
+        treeWater.chances = Math.max(0, treeWater.chances - 1);
+        if (!treeWater.nextAt && treeWater.chances < TREE_WATER_MAX) {
+          treeWater.nextAt = Date.now() + TREE_WATER_MS;
+        }
+        treeWater.heartbeatAt = Date.now();
+        treeWaterWriteShared();
       }
       const treeWaterCountdownMs = () =>
-        treeWater.chances >= TREE_WATER_MAX ? 0 : TREE_WATER_MS - treeWater.progressMs;
+        treeWater.chances >= TREE_WATER_MAX ? 0
+          : treeWater.nextAt ? Math.max(0, treeWater.nextAt - Date.now()) : TREE_WATER_MS;
+      /* 其他分頁寫入共享紀錄（澆水扣減／獲得機會／離開清除）→ 本分頁即時同步 */
+      window.addEventListener("storage", (ev) => {
+        if (ev.key !== TREE_WATER_KEY) return;
+        const shared = treeWaterParse(ev.newValue);
+        treeWater = shared || { chances: 0, nextAt: null, heartbeatAt: 0 };
+        if (typeof treeRenderHud === "function") treeRenderHud();
+      });
+      /* TREE_WATER_END */
 
       /* ---------- 遊戲狀態（本機鏡像）與 HUD ---------- */
       let treeState = null;          // 驗證過的 state；null = 尚未啟用／降級
@@ -2805,6 +3148,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       let treeDegradedMsgShown = false;
       let treeBusy = false;          // 自己操作寫入中，防連點
       let treeLastInteractAt = 0;
+      let treeWaterLockUntil = 0;    // 連續澆水 800ms 動畫鎖（囤積可連澆，但不能瞬間連點）
+      let treeSeenAliveAt = 0;       // 本分頁最後一次看到妖獸活著的時間（離線紀念公告判斷）
+      let treeThirstSig = "";        // 口渴狀態簽名，變化時通知縮小小列更新
+      let treeLastHudAt = 0;         // HUD 最後渲染時刻（主迴圈看門狗用，防倒數凍結）
       let treeLastWaterLogAt = 0;    // 澆水公告節流（全房間共用判斷）
       let treeAnim = null;           // {kind, at, ghost}
       let treeDrops = [];
@@ -2820,16 +3167,35 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
         if (treeState.phase === "fruit") return "🍎 神奇果實 · 敲敲看";
         const pet = treeState.pet, sp = treeSpeciesOf(pet);
-        if (!treeIsDaytime(Date.now())) return "🌙 " + sp.name + " 睡覺中";
-        if (Date.now() - pet.lastDrinkAt >= 20 * TREE_MIN) return "💧 " + sp.name + " 口渴了，點牠餵水";
-        return "✨ " + sp.name + " " + "★".repeat(pet.tier) + " " + "❤️".repeat(pet.hp);
+        const ageLabel = treeAgeStageOf(pet, Date.now()).label;
+        if (!treeIsDaytime(Date.now())) return "🌙 " + treePetLabel(pet) + "・" + ageLabel + " 睡覺中";
+        if (Date.now() - pet.lastDrinkAt >= 20 * TREE_MIN) return "💧 " + sp.name + "（" + ageLabel + "）口渴了，點牠餵水";
+        return "✨ " + treePetLabel(pet) + " " + "★".repeat(pet.tier) + "・" + ageLabel + " " + "❤️".repeat(pet.hp);
+      }
+      /* 妖獸目前是否口渴（縮小小列提醒用；未解鎖／老闆鍵／夜晚睡眠不提醒） */
+      function treeThirsty() {
+        if (!unlocked || (typeof bossMode !== "undefined" && bossMode)) return null;
+        if (!treeAvailable || !treeState || treeState.phase !== "pet" || !treeState.pet) return null;
+        const pet = treeState.pet;
+        if (!treeIsDaytime(Date.now())) return null;
+        if (Date.now() - pet.lastDrinkAt < 20 * TREE_MIN) return null;
+        return treeSpeciesOf(pet).name;
       }
       function treeRenderHud() {
+        treeLastHudAt = performance.now();
+        // 口渴狀態變化 → 通知縮小小列（即使 HUD 膠囊因老闆鍵隱藏也要更新小列）
+        const thirstName = treeThirsty();
+        const sig = thirstName || "";
+        if (sig !== treeThirstSig) {
+          treeThirstSig = sig;
+          if (typeof renderUnread === "function") renderUnread();
+        }
+        // 老闆鍵／縮小期間仍在房間掛機：照常累積澆水機會與心跳（只是不顯示膠囊）
+        treeAccrueWater();
         if (!treePillEl) return;
         const show = unlocked && !(typeof bossMode !== "undefined" && bossMode);
         treePillEl.hidden = !show;
         if (!show) return;
-        treeAccrueWater();
         const cd = treeWaterCountdownMs();
         const mm = String(Math.floor(cd / TREE_MIN)).padStart(2, "0");
         const ss = String(Math.floor(cd % TREE_MIN / 1000)).padStart(2, "0");
@@ -2838,7 +3204,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           : "💧×" + treeWater.chances + " · " + (treeWaterActive() ? mm + ":" + ss : "連線後累積");
         treePillEl.textContent = treePhaseText() + "　" + waterText;
         treePillEl.title = treeAvailable
-          ? "點這裡或房間中央互動：澆水／敲果實／餵妖獸喝水。掛機每 10 分鐘 +1 次澆水機會（上限 5）"
+          ? "點這裡或房間中央互動：澆水／敲果實／餵妖獸喝水。掛機每 10 分鐘 +1 次澆水機會（上限 5，多分頁共用）。妖獸白天每 2 小時消耗 1 心，口渴餵水恢復 1 心，睡醒恢復 2 心，30 小時走完一生（幼年→成長期→成年→老年）"
           : "生命樹尚未啟用；澆水機會照常累積";
       }
       function treePlayAnim(kind, ghost) {
@@ -2898,6 +3264,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         treeAvailable = true;
         treeDegradedKind = null;
         treeState = res.state;
+        if (typeof treeDexRefresh === "function") treeDexRefresh();
         if (res.changed && res.result) {
           treeAnnounce(res.result.events);
           treePlayAnim(res.result.anim, res.result.ghost);
@@ -2938,12 +3305,26 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         treeDegradedKind = null;
         treeState = valid;
         treeRenderHud();
+        if (typeof treeDexRefresh === "function") treeDexRefresh();
         if (settle && valid.phase === "pet") {
           const preview = treeSettleState(treeClone(valid), Date.now());
-          if (preview.changed) {
-            const res = await treeMutateCore(Net.client, () => ({ changed: false }), { settleOnly: true });
+          if (preview.departed) {
+            // 本分頁久未親眼看到牠活著、且房間沒有其他人在線＝牠在大家不在時離開，
+            // 用紀念式公告；有人在場看著離開則用一般告別
+            const othersOnline = typeof remotes !== "undefined" && remotes.size > 0;
+            const memorial = !othersOnline && Date.now() - treeSeenAliveAt > 180000;
+            const res = await treeMutateCore(Net.client, () => ({ changed: false }),
+              { settleOnly: true, memorial });
             treeApplyResult(res);
+          } else {
+            treeSeenAliveAt = Date.now();
+            if (preview.changed) {
+              const res = await treeMutateCore(Net.client, () => ({ changed: false }), { settleOnly: true });
+              treeApplyResult(res);
+            }
           }
+        } else if (valid.phase === "pet") {
+          treeSeenAliveAt = Date.now();
         }
       }
       /* 輪詢：每 5 秒；PiP 開著用 PiP 計時器避免背景分頁節流。
@@ -2983,6 +3364,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         treeClearTimer(treePollHandle); treePollHandle = null;
         treeClearTimer(treeHudHandle); treeHudHandle = null;
       }
+      /* 計時器遷移到目前可見視窗（PiP 開／關時呼叫）：
+         開 PiP 後計時器若留在主分頁會被背景節流、倒數凍結；
+         關 PiP 後掛在已關閉視窗的計時器鏈會斷掉、handle 卡住不再重啟。
+         一律先停掉舊鏈、再在目前視窗（pipWindow 或主視窗）重新排程並立即重算。 */
+      function treeRestartLoops() {
+        treeStopLoops();
+        if (unlocked) treeStartLoops(true);
+        else treeRenderHud();
+      }
       /* Broadcast：別人操作後立即重讀＋播放動畫與公告 */
       function onTreeBroadcast(payload) {
         if (!unlocked || !payload || typeof payload !== "object") return;
@@ -2993,8 +3383,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         const anim = ["water", "hit", "collapse", "birth", "depart", "drink"].includes(payload.anim)
           ? payload.anim : null;
         let ghost = null;
-        if (payload.ghost && treeIsInt(payload.ghost.tier, 1, 5) && treeIsInt(payload.ghost.species, 0, 3)) {
-          ghost = { tier: payload.ghost.tier, species: payload.ghost.species };
+        if (payload.ghost && treeIsInt(payload.ghost.tier, 1, 5) && treeIsInt(payload.ghost.species, 0, 7)) {
+          ghost = { tier: payload.ghost.tier, species: payload.ghost.species,
+            age: treeIsInt(payload.ghost.age, 0, 3) ? payload.ghost.age : 3 };
         }
         treePlayAnim(anim, ghost);
         treeSchedulePoll(250);
@@ -3018,6 +3409,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
         const phase = treeState.phase;
         if (phase === "tree") {
+          // 囤積的機會可以連續澆（團隊合力樂趣保留），但兩次之間至少間隔 800ms 動畫
+          if (nowMs < treeWaterLockUntil) {
+            showToast("💧 水還在澆，稍等一下下");
+            return;
+          }
           if (treeWater.chances <= 0) {
             const cd = treeWaterCountdownMs();
             showToast("💧 還沒有澆水機會，再掛機 " +
@@ -3048,9 +3444,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
               return { changed: true, anim: "water", events };
             });
             if (res.ok && res.changed) {
-              treeWater.chances = Math.max(0, treeWater.chances - 1);
-              treeWater.lastTickAt = Date.now();
-              treeSaveWater();
+              treeSpendWater(); // 扣減寫回共享紀錄，其他分頁同步扣減
+              treeWaterLockUntil = performance.now() + 800;
               if (!res.result.events.length) showToast("💧 澆水成功，生命樹開心地晃了晃");
             } else if (res.ok && !res.changed) {
               showToast("生命樹的狀態剛剛改變了，再點一次看看");
@@ -3072,18 +3467,23 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
               state.fruitHits += 1;
               if (state.fruitHits >= state.fruitNeed) {
                 const tier = treeRollTier();
-                const species = (Math.random() * 4) | 0;
+                const species = (Math.random() * 8) | 0; // 8 大種族等機率
                 const daytime = treeIsDaytime(now);
                 state.phase = "pet";
                 state.pet = {
                   tier, species, hp: 5, bornAt: now, lastDrinkAt: now,
                   lastHpAt: now, lastSettleAt: now, dayMs: 0,
                   wakeDate: daytime ? treeDateKey(now) : null,
-                  thirstHits: 0, thirstWarnedFor: null,
+                  thirstHits: 0, thirstWarnedFor: null, ageStage: 0,
                 };
-                const sp = TREE_SPECIES[tier - 1][species];
+                if (!Array.isArray(state.collected)) state.collected = [];
+                const dexKey = tier + "-" + species;
+                const isNewDex = !state.collected.includes(dexKey);
+                if (isNewDex && state.collected.length < 40) state.collected.push(dexKey);
                 return { changed: true, anim: "birth", events: [{ kind: "system",
-                  text: "🎉 果實破裂了！誕生了 " + "★".repeat(tier) + " " + sp.name + "！大家一起照顧牠，記得每 20 分鐘餵牠喝水 💧" }] };
+                  text: "🎉 果實破裂了！誕生了 " + "★".repeat(tier) + " " + treeLabelOf(tier, species) +
+                    "（幼年）！牠會在 30 小時內長大到老年，大家一起照顧牠，口渴時餵水能恢復 1 顆心 💧" +
+                    (isNewDex ? "（📖 圖鑑新收集 " + state.collected.length + " / 40，點書架查看）" : "") }] };
               }
               const after = crackOf(state);
               const events = after > before
@@ -3108,7 +3508,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           const pos = treePetPos(Date.now());
           spawnParticles({ x: pos.x, y: pos.y }, ["💖", "✨"], 6, 58);
           synthSound("drink");
-          showToast("✨ " + sp.name + " " + "★".repeat(pet.tier) + " 開心地蹭了蹭你（" + "❤️".repeat(pet.hp) + "）");
+          showToast("✨ " + treePetLabel(pet) + " " + "★".repeat(pet.tier) + " 開心地蹭了蹭你（" + "❤️".repeat(pet.hp) + "）");
           return;
         }
         treeBusy = true;
@@ -3120,8 +3520,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             state.pet.lastDrinkAt = now;
             state.pet.thirstHits = 0;
             state.pet.thirstWarnedFor = null;
+            // 口渴時餵水恢復 1 顆心（上限 5；每個口渴週期只餵得到一次，不渴點牠不回心防刷）
+            const healed = state.pet.hp < 5 ? 1 : 0;
+            state.pet.hp = Math.min(5, state.pet.hp + healed);
             return { changed: true, anim: "drink", events: [{ kind: "system",
-              text: "💧 " + player.name + " 餵 " + treeSpeciesOf(state.pet).name + " 喝了水，牠開心極了！" }] };
+              text: "💧 " + player.name + " 餵 " + treeSpeciesOf(state.pet).name + " 喝了水，牠開心極了！" +
+                (healed ? "恢復 1 顆心（" + "❤️".repeat(state.pet.hp) + "）" : "") }] };
           });
           if (res.ok && !res.changed) {
             showToast(res.result && res.result.reason === "sleep"
@@ -3134,15 +3538,18 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
       /* ---------- 生命週期掛鉤 ---------- */
       function treeOnUnlock() {
-        treeWater.lastTickAt = Date.now(); // 解鎖前不累積
+        treeWaterSync(); // 解鎖前不累積；心跳中斷期間由 treeAccrueWater 凍結倒數
+        treeSeenAliveAt = 0; // 重新進房：若妖獸已離開，用紀念式公告
         treeStartLoops(true);
       }
       function treeOnLock() {
+        if (typeof treeDexHide === "function") treeDexHide();
         treeAccrueWater();
         treeStopLoops();
         if (treePillEl) treePillEl.hidden = true;
       }
       function treeOnBoss(on) {
+        if (on && typeof treeDexHide === "function") treeDexHide(); // 老闆鍵不顯示圖鑑
         if (on) {
           treeAccrueWater();
           if (treePillEl) treePillEl.hidden = true;
@@ -3152,16 +3559,19 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
       }
       function treeOnNetStatus(state) {
-        // 連線狀態變化時先結算累積，再以新狀態重新起算，避免斷線期間誤計
+        // 連線狀態變化時先同步共享澆水紀錄；斷線期間心跳中斷，倒數自動凍結不誤計
         treeAccrueWater();
-        treeWater.lastTickAt = Date.now();
         if (state === "online" && unlocked) treeStartLoops(true);
         treeRenderHud();
       }
       function treeLeaveClear() {
+        if (typeof treeDexHide === "function") treeDexHide();
         treeStopLoops();
-        treeWater = { chances: 0, progressMs: 0, lastTickAt: Date.now() };
-        try { sessionStorage.removeItem(TREE_WATER_KEY); } catch (e) { /* 忽略 */ }
+        treeWater = { chances: 0, nextAt: null, heartbeatAt: 0 };
+        try {
+          localStorage.removeItem(TREE_WATER_KEY); // 多分頁共享澆水紀錄一併清
+          sessionStorage.removeItem(TREE_WATER_SESSION_KEY);
+        } catch (e) { /* 忽略 */ }
         treeState = null;
         treeAvailable = false;
         treeDegradedKind = null;
@@ -3181,7 +3591,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           return { x: TREE_X, y: TREE_Y + 0.85, moving: false, flip: 1 };
         }
         if (!treeIsDaytime(now)) {
-          return { x: TREE_X, y: TREE_Y + 0.85, moving: false, flip: 1, sleeping: true };
+          return { x: TREE_X, y: TREE_Y + 0.85, moving: false, flip: 1, sleeping: true,
+            age: treeAgeStageOf(treeState.pet, now) };
         }
         const pet = treeState.pet;
         const slotMs = 9000;
@@ -3197,7 +3608,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           };
         };
         const a = pointAt(slot), b = pointAt(slot + 1);
-        const moveU = clamp(u / 0.55, 0, 1);
+        // 老化速度：幼年快跳（移動段短）、老年慢走（移動段拉長），全房間同步推算
+        const age = treeAgeStageOf(pet, now);
+        const moveSpan = age.key === "baby" ? 0.38 : age.key === "growing" ? 0.48
+          : age.key === "elder" ? 0.85 : 0.55;
+        const moveU = clamp(u / moveSpan, 0, 1);
         const ease = moveU * moveU * (3 - 2 * moveU);
         let x = a.x + (b.x - a.x) * ease;
         let y = a.y + (b.y - a.y) * ease;
@@ -3208,7 +3623,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           y = TREE_Y + dy / dist * 1.05;
         }
         const moving = moveU > 0 && moveU < 1;
-        return { x, y, moving, flip: (b.x - b.y) >= (a.x - a.y) ? 1 : -1 };
+        // 老年白天常打盹：停下休息時約每 90 秒閉眼小睡 14 秒（決定性推算，全房間同步）
+        const dozing = age.key === "elder" && !moving &&
+          ((now / 1000 + pet.bornAt / 1000) % 90) < 14;
+        return { x, y, moving, dozing, age,
+          flip: (b.x - b.y) >= (a.x - a.y) ? 1 : -1 };
       }
 
       /* ---------- 繪製：土堆／五階段樹／大果實／妖獸 ---------- */
@@ -3377,167 +3796,973 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
         ctx.restore();
       }
-      function treeDrawPet(t, pos, tier, speciesIdx, scale, alpha, sleeping) {
-        const sp = TREE_SPECIES[tier - 1][speciesIdx];
-        const [px, py] = iso(pos.x, pos.y);
-        const hop = pos.moving ? Math.abs(Math.sin(t * 7.5)) * 5 : Math.sin(t * 2.2) * 1.2;
-        const size = (0.92 + tier * 0.07) * scale;
+      /* ---------- 八族妖獸繪製（每族獨立身體型態與移動方式） ----------
+         本地座標：原點在地面中心，面朝 +x（flip 由外層鏡射），
+         生物大致佔 x -38~38、y -78~0。o = {t, moving, sleeping, blink}。 */
+      function treeEye(x, y, r, o, color) {
+        r *= o.eyeK || 1; // 幼年眼睛大、老年略小
+        ctx.strokeStyle = color || "#3a2e28"; ctx.lineWidth = 2; ctx.lineCap = "round";
+        if (o.elder) { // 老年白眉毛
+          ctx.strokeStyle = "rgba(245,248,250,0.95)"; ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(x - r * 0.95, y - r * 1.75);
+          ctx.quadraticCurveTo(x, y - r * 2.15, x + r * 0.95, y - r * 1.7);
+          ctx.stroke();
+          ctx.strokeStyle = color || "#3a2e28"; ctx.lineWidth = 2;
+        }
+        if (o.sleeping || o.blink) {
+          ctx.beginPath(); ctx.arc(x, y - r * 0.4, r, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+        } else {
+          ellipse(x, y, r * 0.72, r, color || "#3a2e28");
+          ellipse(x - r * 0.25, y - r * 0.35, r * 0.26, r * 0.36, "#ffffff");
+        }
+      }
+      function treeCheek(x, y) { ellipse(x, y, 4.6, 3, "rgba(244,150,160,0.6)"); }
+      function treeSpark(x, y, r, color) { // 四角星光
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x, y, x + r, y);
+        ctx.quadraticCurveTo(x, y, x, y + r); ctx.quadraticCurveTo(x, y, x - r, y);
+        ctx.quadraticCurveTo(x, y, x, y - r); ctx.fill();
+      }
+      function treeMouth(x, y, o) {
+        if (o.elder) { // 老年白鬍鬚（嘴下小撮）
+          ctx.strokeStyle = "rgba(245,248,250,0.95)"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+          for (const dx of [-3.2, 0, 3.2]) {
+            ctx.beginPath();
+            ctx.moveTo(x + dx, y + 3.5);
+            ctx.quadraticCurveTo(x + dx * 1.25, y + 8, x + dx * 0.7, y + 11.5);
+            ctx.stroke();
+          }
+        }
+        ctx.strokeStyle = "#3a2e28"; ctx.lineWidth = 2; ctx.lineCap = "round";
+        if (o.sleeping) ellipse(x, y + 1, 2.6, 3.2, "#8a5a4e");
+        else { ctx.beginPath(); ctx.arc(x, y - 2, 4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
+      }
+      /* 四足獸共用骨架：獸族／影月狐／夢魘馬／極光鹿（各自再加種族特徵） */
+      function treeQuadBody(sp, o, opt) {
+        const t = o.t, trot = o.moving && !o.sleeping ? Math.sin(t * 10) : 0;
+        const bodyY = opt.bodyY || -30, bodyRx = opt.bodyRx || 26, bodyRy = opt.bodyRy || 17;
+        const legTop = bodyY + bodyRy - 4;
+        // 遠側兩腳（較暗）
+        for (const lx of [-bodyRx * 0.62, bodyRx * 0.55]) {
+          const sw = o.sleeping ? 0 : trot * 6 * (lx < 0 ? 1 : -1);
+          capsule(lx - 3, legTop, lx - 3 + sw, o.sleeping ? -4 : -2, 7, shade(sp.body, -0.22));
+        }
+        ellipse(0, bodyY, bodyRx, bodyRy, sp.body);
+        ellipse(2, bodyY + bodyRy * 0.42, bodyRx * 0.72, bodyRy * 0.55, sp.belly);
+        // 近側兩腳
+        for (const lx of [-bodyRx * 0.62, bodyRx * 0.55]) {
+          const sw = o.sleeping ? 0 : trot * 6 * (lx < 0 ? -1 : 1);
+          capsule(lx + 3, legTop, lx + 3 + sw, o.sleeping ? -4 : -2, 8, shade(sp.body, -0.1));
+          ellipse(lx + 5 + sw, -2.5, 6, 3.4, shade(sp.body, -0.2));
+        }
+      }
+      /* 獸族：陸行四足獸，貼地走路跳步 */
+      function treeDrawBeast(sp, tier, o) {
+        const t = o.t, wag = Math.sin(t * (o.moving ? 9 : 3.4)) * 4;
+        // 尾巴（身體後方，依等級變化）
+        if (tier === 1) ellipse(-27, -26 + wag * 0.4, 8, 7, shade(sp.body, 0.25));
+        else if (tier === 2) { // 狐狸大尾巴＋白尾尖
+          ellipse(-32, -24 + wag * 0.5, 16, 10, sp.body, 0.5);
+          ellipse(-42, -32 + wag * 0.5, 8, 6, "#ffffff", 0.5);
+        } else if (tier === 3) { // 獅尾＋火焰尾尖
+          ctx.strokeStyle = shade(sp.body, -0.1); ctx.lineWidth = 5; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(-24, -30); ctx.quadraticCurveTo(-38, -26, -36, -42 + wag); ctx.stroke();
+          ellipse(-36, -48 + wag, 7, 11, "#f2783c"); ellipse(-36, -46 + wag, 3.6, 7, "#f8c84e");
+        } else if (tier === 4) { // 虎尾＋閃電尾尖
+          ctx.strokeStyle = sp.body; ctx.lineWidth = 6; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(-24, -32); ctx.quadraticCurveTo(-40, -30, -38, -48 + wag); ctx.stroke();
+          ctx.strokeStyle = sp.accent; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(-40, -36); ctx.lineTo(-34, -38); ctx.moveTo(-40, -44); ctx.lineTo(-34, -46); ctx.stroke();
+          ctx.font = "14px sans-serif"; ctx.textAlign = "center"; ctx.fillText("⚡", -38, -54 + wag);
+        } else { // 麒麟：星光流蘇尾
+          for (let i = 0; i < 3; i++) {
+            ctx.strokeStyle = i % 2 ? "#8a7ad8" : sp.accent; ctx.lineWidth = 4; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(-24, -34 + i * 5);
+            ctx.quadraticCurveTo(-42, -30 + i * 6, -40, -14 + wag + i * 4); ctx.stroke();
+          }
+          treeSpark(-42, -46 + wag, 5, "#ffe89a");
+        }
+        treeQuadBody(sp, o, {});
+        if (tier === 1) { // 團團：斑點
+          ellipse(-12, -40, 5, 4, shade(sp.body, -0.18));
+          ellipse(4, -44, 4, 3.2, shade(sp.body, -0.18));
+        }
+        if (tier === 4) { // 雷紋虎：虎紋
+          ctx.strokeStyle = sp.accent; ctx.lineWidth = 3.4; ctx.lineCap = "round";
+          for (let i = 0; i < 4; i++) {
+            ctx.beginPath(); ctx.moveTo(-18 + i * 10, -46);
+            ctx.quadraticCurveTo(-15 + i * 10, -38, -18 + i * 10, -31); ctx.stroke();
+          }
+        }
+        if (tier === 5) { // 星河麟：鱗紋＋星點
+          ctx.strokeStyle = "rgba(230,222,251,0.75)"; ctx.lineWidth = 2;
+          for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) {
+            ctx.beginPath(); ctx.arc(-16 + i * 13, -42 + j * 9, 6, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+          }
+          treeSpark(-8, -48, 4, "#ffe89a"); treeSpark(10, -38, 3.4, "#ffffff");
+        }
+        // 鬃毛（焰鬃獅／星河麟）在頭後
+        const hx = 24, hy = o.sleeping ? -38 : -44;
+        if (tier === 3 || tier === 5) {
+          const mane = tier === 3 ? "#c94a2e" : "#4a3a8a";
+          for (let i = 0; i < 9; i++) {
+            const a = i / 9 * Math.PI * 2 + Math.sin(t * 2.4 + i) * 0.05;
+            ellipse(hx - 4 + Math.cos(a) * 17, hy + Math.sin(a) * 17, 9, 9, i % 2 ? mane : shade(mane, 0.18));
+          }
+          if (tier === 5) { treeSpark(hx - 20, hy - 14, 4, "#ffe89a"); treeSpark(hx + 2, hy - 24, 3.4, "#ffffff"); }
+        }
+        // 耳朵
+        if (tier === 1) {
+          ellipse(hx - 9, hy - 13, 7.5, 7.5, sp.body); ellipse(hx + 8, hy - 14, 7.5, 7.5, sp.body);
+          ellipse(hx - 9, hy - 13, 3.6, 3.6, "#f6c9c0"); ellipse(hx + 8, hy - 14, 3.6, 3.6, "#f6c9c0");
+        } else if (tier === 2 || tier === 4) { // 尖耳（狐／虎）
+          for (const s of [-1, 1]) {
+            ctx.fillStyle = sp.body; ctx.beginPath();
+            ctx.moveTo(hx + s * 4, hy - 12); ctx.lineTo(hx + s * 13, hy - 30); ctx.lineTo(hx + s * 16, hy - 8);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#f6c9c0"; ctx.beginPath();
+            ctx.moveTo(hx + s * 8, hy - 13); ctx.lineTo(hx + s * 12, hy - 23); ctx.lineTo(hx + s * 13.5, hy - 11);
+            ctx.closePath(); ctx.fill();
+          }
+        }
+        // 鹿角（星河麟）
+        if (tier === 5) {
+          ctx.strokeStyle = "#d9c8a8"; ctx.lineWidth = 3.6; ctx.lineCap = "round";
+          for (const s of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(hx + s * 7, hy - 14); ctx.lineTo(hx + s * 15, hy - 34);
+            ctx.moveTo(hx + s * 11, hy - 25); ctx.lineTo(hx + s * 19, hy - 28);
+            ctx.moveTo(hx + s * 13, hy - 30); ctx.lineTo(hx + s * 13, hy - 39);
+            ctx.stroke();
+          }
+        }
+        // 頭＋口鼻
+        ellipse(hx, hy, 16, 14.5, sp.body);
+        ellipse(hx + 9, hy + 6, 9.5, 7, sp.belly);
+        ellipse(hx + 15, hy + 3, 3.4, 2.8, "#8a5a4e"); // 鼻子
+        treeEye(hx + 4, hy - 3, 3.6, o);
+        treeCheek(hx - 6, hy + 5);
+        if (tier === 2) { // 風鈴兒：鈴鐺項圈
+          ctx.strokeStyle = "#c94a4a"; ctx.lineWidth = 4;
+          ctx.beginPath(); ctx.arc(hx - 6, hy + 10, 10, 0.2 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+          ellipse(hx - 2, hy + 20, 4.6, 4.6, "#f2c14e");
+          ellipse(hx - 2, hy + 21.5, 1.6, 1.6, "#8a6a1e");
+        }
+        if (tier === 4) { // 額頭「王」紋
+          ctx.strokeStyle = sp.accent; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(hx - 2, hy - 12); ctx.lineTo(hx + 8, hy - 12);
+          ctx.moveTo(hx + 3, hy - 12); ctx.lineTo(hx + 3, hy - 6);
+          ctx.moveTo(hx - 1, hy - 6); ctx.lineTo(hx + 7, hy - 6);
+          ctx.stroke();
+        }
+      }
+      /* 羽族：鳥類懸浮飛行，翅膀拍動（睡覺收翅） */
+      function treeDrawFeather(sp, tier, o) {
+        const t = o.t;
+        const flap = o.sleeping ? 0.12 : Math.sin(t * (o.moving ? 16 : 8)) * 0.55;
+        // 尾羽（身體下方後側）
+        if (tier === 5) { // 虹光鳳：長尾羽緞帶
+          ["#e88a8a", "#f2c14e", "#7ba05b", "#7fb8d8", "#b89ad8"].forEach((c, i) => {
+            ctx.strokeStyle = c; ctx.lineWidth = 5; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(-8 + i * 4, -12);
+            ctx.quadraticCurveTo(-26 - i * 3, 2, -30 - i * 2 + Math.sin(t * 3 + i * 1.2) * 4, 16 + i * 2);
+            ctx.stroke();
+          });
+        } else if (tier === 2) { // 翠羽兒：長尾羽
+          for (let i = -1; i <= 1; i++) {
+            ellipse(-16 + i * 5, -2 + Math.sin(t * 3 + i) * 2, 5, 17, shade(sp.body, -0.12 + i * 0.08), 0.35 + i * 0.16);
+          }
+        } else if (tier !== 4) {
+          ellipse(-13, -8, 6, 12, shade(sp.body, -0.15), 0.5);
+          ellipse(-6, -5, 5.5, 11, shade(sp.body, -0.05), 0.25);
+        }
+        // 翅膀（兩側，拍動）
+        for (const s of [-1, 1]) {
+          ctx.save(); ctx.translate(s * 15, -36); ctx.rotate(s * (0.55 + flap));
+          if (tier === 3) { // 晶翼鳥：水晶翅膀
+            poly([[0, 0], [s * 30, -12], [s * 34, 2], [s * 16, 8]], "rgba(168,224,240,0.85)");
+            poly([[0, 2], [s * 22, 8], [s * 12, 15]], "rgba(220,245,255,0.8)");
+          } else if (tier === 5) {
+            ellipse(s * 17, 0, 20, 9, shade(sp.body, 0.12), s * 0.3);
+            ellipse(s * 20, 5, 15, 7, sp.accent, s * 0.45);
+          } else {
+            ellipse(s * 15, 0, 17, 8.5, shade(sp.body, -0.1), s * 0.3);
+            ellipse(s * 17, 4, 12, 6, shade(sp.body, 0.08), s * 0.45);
+          }
+          ctx.restore();
+        }
+        // 身體（蛋形）＋肚皮
+        const bodyRy = tier === 1 ? 21 : 24;
+        ellipse(0, -32, tier === 1 ? 21 : 19, bodyRy, sp.body);
+        ellipse(0, -24, 12.5, 14, sp.belly);
+        if (tier === 4) { // 雪夜梟：斑點肚皮
+          for (let i = 0; i < 6; i++) ellipse(-8 + (i % 3) * 8, -30 + Math.floor(i / 3) * 9, 2.2, 3, shade(sp.accent, 0.1));
+        }
+        // 頭
+        const hy = tier === 1 ? -50 : -54;
+        if (tier === 4) { // 貓頭鷹耳羽＋臉盤
+          for (const s of [-1, 1]) {
+            ctx.fillStyle = sp.body; ctx.beginPath();
+            ctx.moveTo(s * 6, hy - 10); ctx.lineTo(s * 15, hy - 24); ctx.lineTo(s * 17, hy - 6);
+            ctx.closePath(); ctx.fill();
+          }
+          ellipse(0, hy, 17, 15, sp.body);
+          ellipse(-7, hy, 8.5, 9.5, "#ffffff"); ellipse(7, hy, 8.5, 9.5, "#ffffff");
+        } else {
+          ellipse(0, hy, tier === 1 ? 16 : 14.5, tier === 1 ? 14.5 : 13.5, sp.body);
+        }
+        // 頭冠
+        if (tier === 1) { // 圓啾啾：呆毛
+          capsule(0, hy - 13, 2, hy - 22, 3, shade(sp.body, -0.15));
+          ellipse(4, hy - 23, 5, 3.4, sp.accent, 0.5);
+        } else if (tier === 2) {
+          ellipse(-4, hy - 15, 4, 9, sp.accent, -0.4); ellipse(3, hy - 16, 4, 10, shade(sp.accent, 0.15), 0.25);
+        } else if (tier === 3) {
+          poly([[0, hy - 24], [6, hy - 11], [-6, hy - 11]], "rgba(168,224,240,0.9)");
+        } else if (tier === 5) { // 鳳凰冠羽
+          ["#e88a8a", "#f2c14e", "#b89ad8"].forEach((c, i) => {
+            ellipse(-7 + i * 7, hy - 17 - (i === 1 ? 4 : 0), 4.4, 11, c, (i - 1) * 0.4);
+          });
+          treeSpark(13, hy - 20, 4, "#ffe89a");
+        }
+        // 眼睛＋喙
+        const eyeR = tier === 4 ? 4.6 : 3.4;
+        treeEye(-7, hy - 1, eyeR, o); treeEye(7, hy - 1, eyeR, o);
+        ctx.fillStyle = tier === 4 ? "#e8a13a" : sp.accent;
+        ctx.beginPath();
+        ctx.moveTo(-4.5, hy + 4); ctx.lineTo(4.5, hy + 4); ctx.lineTo(0, hy + 10);
+        ctx.closePath(); ctx.fill();
+        treeCheek(-12, hy + 5); treeCheek(12, hy + 5);
+        // 小腳（懸浮收起，睡覺垂下）
+        if (o.sleeping) {
+          capsule(-6, -10, -6, -2, 3.4, sp.accent); capsule(6, -10, 6, -2, 3.4, sp.accent);
+        }
+      }
+      /* 水族：包在水泡裡游動，尾鰭擺動（睡覺水泡變慢由外層控制） */
+      function treeDrawWater(sp, tier, o) {
+        const t = o.t, wag = Math.sin(t * (o.sleeping ? 2 : o.moving ? 9 : 5)) * 0.35;
+        const cy = -34; // 水泡中心
+        // 水泡後半＋上升小泡泡
+        ellipse(0, cy, 34, 34, "rgba(170,220,245,0.16)");
+        for (let i = 0; i < 3; i++) {
+          const ph = (t * (o.sleeping ? 0.08 : 0.22) + i / 3) % 1;
+          ctx.save();
+          ctx.globalAlpha *= 0.5 * Math.sin(ph * Math.PI);
+          ellipse(-18 + i * 15, cy + 22 - ph * 42, 2.6, 2.6, "rgba(230,248,255,0.9)");
+          ctx.restore();
+        }
         ctx.save();
-        ctx.globalAlpha = alpha == null ? 1 : alpha;
+        ctx.translate(0, cy); ctx.rotate(Math.sin(t * (o.sleeping ? 0.8 : 2)) * 0.05);
+        if (tier === 3) { // 潮汐龜：龜殼＋鰭肢
+          for (const s of [-1, 1]) {
+            ellipse(s * 20, 8 + Math.sin(t * 4 + s) * 3, 11, 5.5, shade(sp.body, 0.15), s * 0.6);
+            ellipse(s * 18, -12, 9, 5, shade(sp.body, 0.15), s * -0.5);
+          }
+          ellipse(0, 0, 24, 19, "#57a05e");
+          ellipse(0, -3, 19, 14.5, "#6fbc72");
+          ctx.strokeStyle = "rgba(47,102,60,0.7)"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.arc(0, -3, 10, 0, Math.PI * 2); ctx.stroke();
+          for (let i = 0; i < 6; i++) {
+            const a = i / 6 * Math.PI * 2;
+            ctx.beginPath(); ctx.moveTo(Math.cos(a) * 10, -3 + Math.sin(a) * 8);
+            ctx.lineTo(Math.cos(a) * 18, -3 + Math.sin(a) * 13.5); ctx.stroke();
+          }
+          ellipse(26, -6, 9, 8, shade(sp.body, 0.25)); // 頭
+          treeEye(29, -8, 3, o); treeCheek(24, -2);
+        } else if (tier === 5) { // 龍芽兒：長身小龍（S 形身體）
+          ctx.lineCap = "round";
+          for (let i = 0; i < 6; i++) {
+            const segX = 16 - i * 8.5, segY = Math.sin(t * 3.4 - i * 0.9) * 5 + i * 1.6;
+            ellipse(segX, segY, 10 - i * 0.9, 9 - i * 0.8, i % 2 ? shade(sp.body, 0.08) : sp.body);
+          }
+          // 背鰭＋尾鰭
+          for (let i = 0; i < 4; i++) {
+            const segX = 8 - i * 9, segY = Math.sin(t * 3.4 - (i + 1) * 0.9) * 5 + (i + 1) * 1.6;
+            poly([[segX - 4, segY - 7], [segX + 2, segY - 16], [segX + 5, segY - 6]], sp.accent);
+          }
+          const tailY = Math.sin(t * 3.4 - 5.4) * 5 + 8;
+          ellipse(-34, tailY, 10, 5.5, sp.accent, -0.6 + wag);
+          ellipse(-34, tailY + 6, 9, 5, shade(sp.accent, 0.15), 0.6 + wag);
+          // 頭＋鹿角＋鬚
+          ellipse(22, -4, 12, 10.5, sp.body);
+          ellipse(30, 0, 7.5, 5.5, sp.belly);
+          ctx.strokeStyle = "#d9c8a8"; ctx.lineWidth = 3; ctx.lineCap = "round";
+          for (const s of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(18 + s * 4, -13); ctx.lineTo(13 + s * 7, -26);
+            ctx.moveTo(15 + s * 6, -20); ctx.lineTo(9 + s * 9, -22);
+            ctx.stroke();
+          }
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(34, 1); ctx.quadraticCurveTo(42, 3 + wag * 6, 44, -3 + wag * 8); ctx.stroke();
+          treeEye(25, -7, 3.4, o); treeCheek(18, -1);
+          ellipse(16, 8, 8, 4.5, shade(sp.body, 0.18), 0.6); // 前鰭
+        } else { // 魚形：泡泡魚／霧尾金／深海燈
+          // 尾鰭
+          ctx.save(); ctx.translate(-16, 0); ctx.rotate(wag);
+          if (tier === 2) { // 金魚長鰭
+            ellipse(-12, -7, 15, 7, "rgba(246,201,216,0.85)", -0.55);
+            ellipse(-13, 7, 16, 7.5, "rgba(246,201,216,0.75)", 0.55);
+            ellipse(-10, 0, 13, 6, sp.accent, 0);
+          } else {
+            poly([[0, 0], [-17, -11], [-14, 0], [-17, 11]], shade(sp.body, -0.12));
+          }
+          ctx.restore();
+          // 背鰭
+          ellipse(-4, tier === 4 ? -15 : -16, 11, 6, tier === 2 ? "rgba(246,201,216,0.85)" : shade(sp.body, -0.15), -0.35);
+          ellipse(0, 0, tier === 1 ? 20 : 22, tier === 1 ? 18 : 16, sp.body);
+          ellipse(5, 5, 13, 10, sp.belly);
+          if (tier === 1) { ellipse(-8, -8, 4.5, 4.5, shade(sp.body, -0.2)); ellipse(2, -13, 3.4, 3.4, shade(sp.body, 0.25)); }
+          if (tier === 4) { // 深海燈：大嘴＋燈籠
+            ctx.fillStyle = "#2a4a6a";
+            ctx.beginPath(); ctx.arc(13, 4, 8, -0.4, Math.PI * 0.75); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#ffffff";
+            for (let i = 0; i < 4; i++) poly([[8 + i * 4.5, -2 + i * 0.6], [10 + i * 4.5, 3], [12 + i * 4.5, -2 + i * 0.6]], "#ffffff");
+            ctx.strokeStyle = shade(sp.body, -0.2); ctx.lineWidth = 3; ctx.lineCap = "round";
+            const swayX = Math.sin(t * 2.6) * 4;
+            ctx.beginPath(); ctx.moveTo(4, -15); ctx.quadraticCurveTo(14, -30, 22 + swayX, -27); ctx.stroke();
+            treeDrawGlow(23 + swayX, -24, 20, "rgba(255,232,154,0.55)");
+            ellipse(23 + swayX, -24, 5.5, 6.5, sp.accent);
+            ellipse(21.5 + swayX, -26, 2, 2.6, "#ffffff");
+          }
+          // 側鰭
+          ellipse(2, 6, 9, 5, shade(sp.body, 0.18), 0.7 + wag * 0.6);
+          treeEye(11, -5, 3.8, o);
+          if (tier !== 4) { ellipse(19, 3, 3.4, 2.8, shade(sp.body, -0.25)); treeCheek(7, 2); }
+        }
+        ctx.restore();
+        // 水泡前半：描邊＋高光
+        ctx.strokeStyle = "rgba(210,240,255,0.75)"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(0, cy, 34, 0, Math.PI * 2); ctx.stroke();
+        ellipse(-14, cy - 17, 9, 5, "rgba(255,255,255,0.55)", -0.6);
+        ellipse(15, cy + 19, 5, 3, "rgba(255,255,255,0.3)", -0.6);
+      }
+      /* 靈植族：植物／靈體漂浮（睡覺閉合垂葉） */
+      function treeDrawPlant(sp, tier, o) {
+        const t = o.t, droop = o.sleeping ? 0.55 : 0;
+        if (tier === 1) { // 芽芽子：嫩芽
+          capsule(0, -6, 0, -34, 9, sp.body);
+          ellipse(0, -20, 13, 17, sp.body);
+          ellipse(0, -14, 8.5, 10, sp.belly);
+          // 葉子手
+          ellipse(-16, -26 + droop * 10, 11, 5.5, sp.accent, -0.6 + droop);
+          ellipse(16, -26 + droop * 10, 11, 5.5, shade(sp.accent, 0.12), 0.6 - droop);
+          // 頭頂雙葉
+          capsule(0, -36, 0, -46, 3.4, shade(sp.body, -0.15));
+          ellipse(-9, -50 + droop * 6, 11, 6, sp.accent, -0.55 + droop * 0.8);
+          ellipse(9, -52 + droop * 6, 12, 6.5, shade(sp.accent, 0.15), 0.55 - droop * 0.8);
+          treeEye(-5.5, -24, 3.2, o); treeEye(5.5, -24, 3.2, o);
+          treeMouth(0, -17, o); treeCheek(-10, -18); treeCheek(10, -18);
+          ellipse(-7, -3, 6.5, 3.6, shade(sp.body, -0.18)); ellipse(7, -3, 6.5, 3.6, shade(sp.body, -0.18));
+        } else if (tier === 2) { // 莓果菇：蘑菇
+          ellipse(0, -20, 15, 19, sp.belly); // 菇柄身體
+          ellipse(-16, -22 + droop * 8, 6, 9, sp.belly, 0.4);
+          ellipse(16, -22 + droop * 8, 6, 9, sp.belly, -0.4);
+          // 菇傘
+          ctx.fillStyle = sp.body;
+          ctx.beginPath();
+          ctx.moveTo(-27, -34 + droop * 4);
+          ctx.quadraticCurveTo(-24, -60, 0, -62);
+          ctx.quadraticCurveTo(24, -60, 27, -34 + droop * 4);
+          ctx.quadraticCurveTo(0, -27 + droop * 4, -27, -34 + droop * 4);
+          ctx.closePath(); ctx.fill();
+          ellipse(-13, -50, 6, 4.6, "#ffffff"); ellipse(9, -55, 7.5, 5.4, "#ffffff");
+          ellipse(17, -42, 4.6, 3.6, "#ffffff"); ellipse(-20, -40, 3.8, 3, "#ffffff");
+          ellipse(0, -63, 5, 3.4, shade(sp.body, 0.25));
+          treeEye(-6, -24, 3.4, o); treeEye(6, -24, 3.4, o);
+          treeMouth(0, -17, o); treeCheek(-11, -18); treeCheek(11, -18);
+          ellipse(-8, -3, 7, 3.8, shade(sp.belly, -0.12)); ellipse(8, -3, 7, 3.8, shade(sp.belly, -0.12));
+        } else if (tier === 3) { // 月角靈：幽靈靈體＋月亮角
+          ctx.save(); ctx.globalAlpha *= 0.88;
+          ctx.fillStyle = sp.body;
+          ctx.beginPath();
+          ctx.moveTo(-19, -14);
+          ctx.quadraticCurveTo(-22, -52, 0, -56);
+          ctx.quadraticCurveTo(22, -52, 19, -14);
+          // 波浪下擺
+          for (let i = 0; i < 4; i++) {
+            const x0 = 19 - i * 9.5;
+            ctx.quadraticCurveTo(x0 - 4.75, -6 + Math.sin(t * 4 + i * 1.6) * 3.4, x0 - 9.5, -14);
+          }
+          ctx.closePath(); ctx.fill();
+          ellipse(0, -26, 12, 14, "rgba(238,242,255,0.55)");
+          ctx.restore();
+          // 月亮角
+          ctx.font = "20px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("🌙", 10, -56 + Math.sin(t * 2.4) * 2);
+          treeSpark(-15, -48, 4, "#ffe89a"); treeSpark(16, -30, 3.2, "#ffffff");
+          // 小手
+          ellipse(-21, -30 + droop * 6, 5.5, 8, sp.body, 0.5);
+          ellipse(21, -30 + droop * 6, 5.5, 8, sp.body, -0.5);
+          treeEye(-6.5, -38, 3.6, o); treeEye(6.5, -38, 3.6, o);
+          treeMouth(0, -30, o); treeCheek(-12, -31); treeCheek(12, -31);
+        } else if (tier === 4) { // 花冠姬：花朵精靈
+          // 葉子翅膀
+          const flap = o.sleeping ? 0.1 : Math.sin(t * 7) * 0.3;
+          for (const s of [-1, 1]) {
+            ctx.save(); ctx.translate(s * 10, -38); ctx.rotate(s * (0.7 + flap));
+            ellipse(s * 13, 0, 15, 6.5, "rgba(140,210,150,0.85)", s * 0.3);
+            ctx.restore();
+          }
+          // 花瓣裙
+          for (let i = 0; i < 5; i++) {
+            const a = (i / 5 - 0.4) * Math.PI;
+            ellipse(Math.sin(a) * 15, -14 + Math.cos(a) * 4 + droop * 4, 8.5, 12, i % 2 ? sp.body : shade(sp.body, 0.18), Math.sin(a) * 0.7);
+          }
+          ellipse(0, -30, 13.5, 16, sp.belly); // 身體
+          ellipse(-15, -32 + droop * 8, 5.5, 9, sp.belly, 0.45);
+          ellipse(15, -32 + droop * 8, 5.5, 9, sp.belly, -0.45);
+          // 花冠頭：花瓣圍一圈
+          for (let i = 0; i < 7; i++) {
+            const a = i / 7 * Math.PI * 2;
+            ellipse(Math.cos(a) * 14, -52 + Math.sin(a) * 13 + droop * Math.max(0, Math.sin(a)) * 5,
+              7.5, 7.5, i % 2 ? "#f6b8c8" : sp.body);
+          }
+          ellipse(0, -52, 13, 12.5, "#fdf3e3");
+          treeEye(-5.5, -53, 3.2, o); treeEye(5.5, -53, 3.2, o);
+          treeMouth(0, -46, o); treeCheek(-10, -47); treeCheek(10, -47);
+        } else { // 夢雲兒：雲朵靈獸
+          ctx.save(); ctx.globalAlpha *= 0.96;
+          ellipse(-17, -24, 15, 12, sp.body);
+          ellipse(17, -24, 15, 12, sp.body);
+          ellipse(0, -34, 21, 17, shade(sp.body, 0.1));
+          ellipse(-9, -44, 14, 12, shade(sp.body, 0.2));
+          ellipse(11, -42, 12, 10.5, shade(sp.body, 0.16));
+          ellipse(0, -18, 20, 10, sp.belly);
+          ctx.restore();
+          ctx.font = "16px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("🌙", 15, -52 + Math.sin(t * 2) * 2);
+          treeSpark(-18, -46, 4.4, "#ffe89a"); treeSpark(-24, -30, 3.4, "#ffffff");
+          treeSpark(22, -34, 3.6, "#ffe89a");
+          treeEye(-6.5, -34, 3.4, o); treeEye(6.5, -34, 3.4, o);
+          treeMouth(0, -27, o); treeCheek(-12, -28); treeCheek(12, -28);
+        }
+      }
+      /* 蟲族：毛蟲爬行／蟲繭搖晃／蝴蝶飛蛾振翅／甲蟲爬行 */
+      function treeDrawBug(sp, tier, o) {
+        const t = o.t;
+        if (tier === 1) { // 毛毛蟲：節狀身體蠕動
+          const inch = o.moving && !o.sleeping ? Math.sin(t * 8) : 0;
+          for (let i = 0; i < 5; i++) {
+            const x = 18 - i * 10.5 + inch * (i === 2 ? 2.4 : 0);
+            const y = -13 - (i === 2 ? Math.abs(inch) * 5 : 0) - (i === 0 ? 3 : 0);
+            ellipse(x, y, 10.5 - i * 0.7, 10 - i * 0.6, i % 2 ? shade(sp.body, 0.1) : sp.body);
+            ellipse(x - 2, y - 6, 3, 2.4, "rgba(255,255,255,0.4)");
+            if (i > 0) ellipse(x, -3.5, 4.4, 3, shade(sp.body, -0.2)); // 小腳
+          }
+          ellipse(22, -18, 11, 10.5, shade(sp.body, 0.14)); // 頭
+          // 觸角
+          ctx.strokeStyle = shade(sp.body, -0.25); ctx.lineWidth = 2.6; ctx.lineCap = "round";
+          for (const s of [-1, 1]) {
+            ctx.beginPath(); ctx.moveTo(20 + s * 4, -27);
+            ctx.quadraticCurveTo(20 + s * 8, -36, 24 + s * 9, -38 + Math.sin(t * 5 + s) * 2); ctx.stroke();
+            ellipse(24 + s * 9, -39 + Math.sin(t * 5 + s) * 2, 3.2, 3.2, sp.accent);
+          }
+          treeEye(25, -20, 3.4, o); treeCheek(18, -13);
+          ellipse(30, -14, 2.8, 2.4, shade(sp.body, -0.3));
+        } else if (tier === 2) { // 繭寶寶：蟲繭搖晃
+          ctx.save(); ctx.rotate(o.sleeping ? 0 : Math.sin(t * (o.moving ? 5 : 2.2)) * 0.09);
+          capsule(0, -66, 0, -52, 2.6, "#8a623f"); // 吊絲
+          ellipse(9, -64, 10, 5, "#57a05e", -0.5); // 葉子
+          ellipse(0, -28, 17, 25, sp.body);
+          ctx.strokeStyle = shade(sp.body, -0.22); ctx.lineWidth = 2.4;
+          for (let i = 0; i < 4; i++) {
+            ctx.beginPath(); ctx.arc(0, -44 + i * 11, 15.5 - Math.abs(i - 1.5) * 2.4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+          }
+          ellipse(-6, -40, 6, 12, "rgba(255,255,255,0.35)", 0.2);
+          treeEye(-5.5, -34, 3.2, o); treeEye(5.5, -34, 3.2, o);
+          treeMouth(0, -27, o); treeCheek(-10, -28); treeCheek(10, -28);
+          ctx.restore();
+        } else if (tier === 3 || tier === 5) { // 彩翼蝶／星塵蛾：大翅膀振翅
+          const flap = o.sleeping ? 0.18 : 0.35 + Math.abs(Math.sin(t * (o.moving ? 15 : 9))) * 0.75;
+          const moth = tier === 5;
+          for (const s of [-1, 1]) {
+            ctx.save(); ctx.translate(s * 4, -38); ctx.scale(s * flap, 1);
+            // 上翅
+            ellipse(19, -10, 20, 13, moth ? shade(sp.body, 0.05) : sp.body, -0.45);
+            ellipse(17, -11, 13, 8.5, moth ? sp.belly : sp.accent, -0.45);
+            // 下翅
+            ellipse(15, 9, 15, 10.5, moth ? shade(sp.body, -0.12) : shade(sp.body, -0.15), 0.5);
+            if (moth) { // 星塵蛾：翅膀星紋＋發光
+              treeSpark(22, -14, 4.4, sp.accent); treeSpark(14, 8, 3.6, "#ffffff");
+              ellipse(26, -4, 3, 3, sp.accent);
+            } else { // 彩翼蝶：眼紋
+              ellipse(24, -15, 5, 5, "#ffffff"); ellipse(24, -15, 2.8, 2.8, "#5a4a7a");
+              ellipse(18, 10, 3.6, 3.6, "#f2c14e");
+            }
+            ctx.restore();
+          }
+          // 身體（毛茸茸）
+          ellipse(0, -32, moth ? 10.5 : 8.5, 17, moth ? sp.belly : "#5a4a6a");
+          ellipse(0, -52, 10, 9.5, moth ? sp.belly : "#6a5a7a");
+          // 觸角：蝴蝶棒狀／飛蛾羽毛狀
+          ctx.strokeStyle = "#5a4a6a"; ctx.lineWidth = 2.4; ctx.lineCap = "round";
+          for (const s of [-1, 1]) {
+            ctx.beginPath(); ctx.moveTo(s * 4, -59);
+            ctx.quadraticCurveTo(s * 11, -70, s * 16, -69 + Math.sin(t * 4 + s) * 2); ctx.stroke();
+            if (moth) {
+              for (let i = 0; i < 3; i++) {
+                ctx.beginPath(); ctx.moveTo(s * (8 + i * 3.4), -65 - i);
+                ctx.lineTo(s * (13 + i * 3.4), -70 - i * 1.6); ctx.stroke();
+              }
+            } else ellipse(s * 17, -69 + Math.sin(t * 4 + s) * 2, 3.4, 3.4, sp.accent);
+          }
+          treeEye(-4.5, -53, 3, o); treeEye(4.5, -53, 3, o);
+          treeCheek(-8, -47); treeCheek(8, -47);
+          if (moth) { treeSpark(-14, -58, 3.6, sp.accent); treeSpark(15, -62, 3, "#ffffff"); }
+        } else { // 甲殼郎：獨角仙
+          const step = o.moving && !o.sleeping ? Math.sin(t * 11) : 0;
+          // 六隻腳
+          ctx.strokeStyle = shade(sp.body, -0.3); ctx.lineWidth = 4; ctx.lineCap = "round";
+          for (let i = 0; i < 3; i++) {
+            const lx = -14 + i * 13;
+            ctx.beginPath(); ctx.moveTo(lx, -14);
+            ctx.lineTo(lx - 6 + step * (i % 2 ? 4 : -4), -2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(lx + 3, -16);
+            ctx.lineTo(lx + 9 - step * (i % 2 ? 4 : -4), -3); ctx.stroke();
+          }
+          // 甲殼（圓頂＋中線＋光澤）
+          ellipse(-2, -26, 27, 19, sp.body);
+          ellipse(-4, -32, 20, 13, shade(sp.body, 0.16));
+          ctx.strokeStyle = shade(sp.body, -0.35); ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.moveTo(-28, -24); ctx.quadraticCurveTo(-2, -16, 22, -26); ctx.stroke();
+          ellipse(-13, -38, 8, 4.6, "rgba(255,255,255,0.45)", -0.4);
+          ellipse(-16, -24, 3.4, 3.4, sp.accent); ellipse(2, -20, 3, 3, sp.accent);
+          // 頭＋大角
+          ellipse(25, -28, 11, 9.5, shade(sp.body, -0.12));
+          ctx.strokeStyle = shade(sp.body, -0.35); ctx.lineWidth = 5; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(30, -34);
+          ctx.quadraticCurveTo(42, -46, 38, -58 + Math.sin(t * 3) * 1.6); ctx.stroke();
+          ctx.lineWidth = 3.4;
+          ctx.beginPath(); ctx.moveTo(39, -52); ctx.lineTo(47, -56); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(38, -57); ctx.lineTo(44, -64); ctx.stroke();
+          treeEye(28, -30, 3.4, o, "#ffffff"); treeCheek(21, -22);
+        }
+      }
+      /* 岩族：岩石礦物，沉重踏步（多邊形身體） */
+      function treeDrawRock(sp, tier, o) {
+        const t = o.t;
+        if (tier === 1) { // 石子兒：小石頭
+          ellipse(-9, -3, 7, 4, shade(sp.body, -0.2)); ellipse(9, -3, 7, 4, shade(sp.body, -0.2));
+          poly([[-19, -6], [-22, -26], [-11, -42], [6, -46], [19, -34], [21, -14], [13, -5]], sp.body);
+          poly([[-11, -42], [6, -46], [12, -32], [-4, -28]], shade(sp.body, 0.16));
+          ellipse(-8, -42, 8, 4.6, "#7ba05b", -0.3); // 青苔
+          ellipse(-13, -38, 5, 3.4, "#8fbf6a", 0.3);
+          treeEye(-5.5, -26, 3.4, o); treeEye(6.5, -26, 3.4, o);
+          treeMouth(0, -19, o); treeCheek(-12, -20); treeCheek(13, -20);
+        } else if (tier === 2) { // 晶簇簇：水晶簇
+          ellipse(-8, -3, 6.5, 3.8, shade(sp.body, -0.2)); ellipse(9, -3, 6.5, 3.8, shade(sp.body, -0.2));
+          poly([[-18, -4], [-14, -18], [14, -18], [18, -4]], shade(sp.body, -0.08)); // 岩基
+          const shards = [[-13, -16, -20, -44, -6, -40], [0, -18, -3, -62, 9, -58], [12, -16, 10, -46, 21, -38]];
+          for (const [x1, y1, x2, y2, x3, y3] of shards) {
+            poly([[x1, y1], [x2, y2], [x3, y3]], sp.accent);
+            poly([[x1, y1], [x2, y2], [(x1 + x3) / 2, (y1 + y3) / 2]], shade(sp.accent, 0.3));
+          }
+          treeSpark(2, -64, 4.4, "#ffffff"); treeSpark(-19, -46, 3.4, "#e6defb");
+          treeEye(-5, -11, 3, o, "#ffffff"); treeEye(6, -11, 3, o, "#ffffff");
+          treeCheek(-11, -7); treeCheek(12, -7);
+        } else if (tier === 3) { // 岩甲龜：岩石龜
+          const step = o.moving && !o.sleeping ? Math.sin(t * 7) * 3 : 0;
+          ellipse(-17 + step, -4, 8, 5, shade(sp.belly, -0.15));
+          ellipse(15 - step, -4, 8, 5, shade(sp.belly, -0.15));
+          ellipse(27, -18, 10, 8.5, shade(sp.belly, -0.05)); // 頭
+          treeEye(30, -20, 3.2, o); treeCheek(23, -13);
+          // 岩石龜殼（多邊形＋裂紋＋小草）
+          poly([[-28, -8], [-26, -30], [-12, -46], [8, -48], [22, -34], [24, -10]], sp.body);
+          poly([[-12, -46], [8, -48], [14, -32], [-6, -30]], shade(sp.body, 0.18));
+          poly([[-24, -24], [-10, -28], [-12, -12], [-24, -10]], shade(sp.body, -0.12));
+          ctx.strokeStyle = "rgba(60,70,50,0.6)"; ctx.lineWidth = 2; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(-2, -46); ctx.lineTo(2, -34); ctx.lineTo(-3, -24); ctx.stroke();
+          capsule(-8, -47, -10, -56, 2.6, "#57a05e");
+          ellipse(-13, -57, 5.5, 3.2, "#6fbc72", -0.5); ellipse(-6, -58, 5.5, 3.2, "#57a05e", 0.5);
+        } else if (tier === 4) { // 熔岩怪：熔岩巨人雛形
+          const flick = 0.6 + 0.4 * Math.sin(t * 6);
+          // 粗手臂
+          ellipse(-26, -26, 9, 15, shade(sp.body, -0.1), 0.3);
+          ellipse(26, -26, 9, 15, shade(sp.body, -0.1), -0.3);
+          ellipse(-29, -12, 8, 7, shade(sp.body, -0.2)); ellipse(29, -12, 8, 7, shade(sp.body, -0.2));
+          ellipse(-11, -4, 9, 5, shade(sp.body, -0.25)); ellipse(11, -4, 9, 5, shade(sp.body, -0.25));
+          poly([[-21, -6], [-24, -38], [-12, -56], [12, -56], [24, -38], [21, -6]], sp.body);
+          poly([[-12, -56], [12, -56], [16, -40], [-16, -40]], shade(sp.body, 0.14));
+          // 熔岩裂紋（發光）
+          ctx.strokeStyle = "rgba(242,120,60," + flick + ")"; ctx.lineWidth = 3; ctx.lineCap = "round";
+          ctx.beginPath(); ctx.moveTo(-14, -44); ctx.lineTo(-6, -34); ctx.lineTo(-13, -24); ctx.lineTo(-5, -14); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(15, -42); ctx.lineTo(8, -30); ctx.lineTo(14, -18); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(-4, -52); ctx.lineTo(3, -44); ctx.stroke();
+          ellipse(0, -30, 6, 8, "rgba(248,200,78," + (0.5 + flick * 0.5) + ")"); // 熔岩核心
+          // 眼睛（熔岩光）
+          treeEye(-8, -47, 3.6, o, "#f8c84e"); treeEye(8, -47, 3.6, o, "#f8c84e");
+          ctx.strokeStyle = shade(sp.body, -0.35); ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(-13, -53); ctx.lineTo(-4, -50); ctx.moveTo(13, -53); ctx.lineTo(4, -50); ctx.stroke();
+        } else { // 山神爺：小山神，頭頂小樹＋鬍鬚
+          ellipse(-12, -4, 9, 5, shade(sp.body, -0.2)); ellipse(12, -4, 9, 5, shade(sp.body, -0.2));
+          poly([[-30, -4], [-16, -44], [0, -64], [17, -42], [30, -4]], sp.body);
+          poly([[0, -64], [17, -42], [8, -36], [-6, -40], [-16, -44]], shade(sp.body, 0.16));
+          poly([[-9, -52], [0, -64], [9, -51], [4, -46], [0, -50], [-4, -45]], "#ffffff"); // 雪頂
+          // 頭頂小樹
+          capsule(0, -62, 0, -72, 3.4, "#7a5233");
+          ellipse(0, -78, 9, 8, "#57a05e"); ellipse(-7, -73, 6, 5.5, "#3f7d4e"); ellipse(7, -73, 6, 5.5, "#6fbc72");
+          // 苔蘚鬍鬚
+          for (let i = 0; i < 5; i++) {
+            ellipse(-12 + i * 6, -18 - Math.abs(i - 2) * -2, 5.5, 9 + (i === 2 ? 4 : 0), i % 2 ? "#7ba05b" : "#8fbf6a");
+          }
+          treeEye(-7, -36, 3.6, o); treeEye(7, -36, 3.6, o);
+          ctx.strokeStyle = "#5f6e4e"; ctx.lineWidth = 3; ctx.lineCap = "round"; // 眉毛
+          ctx.beginPath(); ctx.moveTo(-12, -42); ctx.lineTo(-3, -40); ctx.moveTo(12, -42); ctx.lineTo(3, -40); ctx.stroke();
+          treeCheek(-15, -29); treeCheek(15, -29);
+          treeSpark(20, -52, 4, "#ffe89a");
+        }
+      }
+      /* 冰族：冰雪滑行（雪白＋冰晶，移動時微傾＋閃光） */
+      function treeDrawIce(sp, tier, o) {
+        const t = o.t;
+        if (tier === 1) { // 雪球球：雪人
+          ellipse(0, -14, 20, 16, sp.body);
+          ellipse(0, -38, 15.5, 14.5, "#ffffff");
+          ellipse(-6, -44, 5, 3.4, "rgba(200,230,250,0.8)", -0.4);
+          // 樹枝手
+          ctx.strokeStyle = "#8a623f"; ctx.lineWidth = 3; ctx.lineCap = "round";
+          const wave = o.sleeping ? 0 : Math.sin(t * 4) * 3;
+          ctx.beginPath(); ctx.moveTo(-16, -20); ctx.lineTo(-28, -30 + wave);
+          ctx.moveTo(-24, -27 + wave * 0.7); ctx.lineTo(-29, -34 + wave); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(16, -20); ctx.lineTo(28, -30 - wave);
+          ctx.moveTo(24, -27 - wave * 0.7); ctx.lineTo(29, -34 - wave); ctx.stroke();
+          // 圍巾
+          ctx.strokeStyle = "#d94f6a"; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.arc(0, -27, 13, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+          capsule(10, -22, 14, -10 + Math.sin(t * 3.4) * 2, 6, "#d94f6a");
+          treeEye(-5.5, -40, 3.2, o); treeEye(5.5, -40, 3.2, o);
+          poly([[-1, -35], [11, -33.5], [-1, -32]], "#f28a3c"); // 胡蘿蔔鼻
+          treeCheek(-11, -34); treeCheek(11, -34);
+          ellipse(0, -16, 2.6, 2.6, "#3a4a57"); ellipse(0, -9, 2.6, 2.6, "#3a4a57");
+        } else if (tier === 2) { // 冰晶晶：冰晶體
+          ellipse(-8, -3, 6.5, 3.8, shade(sp.body, -0.12)); ellipse(9, -3, 6.5, 3.8, shade(sp.body, -0.12));
+          poly([[0, -66], [17, -38], [13, -8], [-13, -8], [-17, -38]], sp.body);
+          poly([[0, -66], [17, -38], [0, -30]], shade(sp.body, 0.28));
+          poly([[0, -66], [-17, -38], [0, -30]], shade(sp.body, 0.12));
+          poly([[-13, -8], [0, -30], [13, -8]], shade(sp.body, -0.06));
+          // 側邊小冰晶
+          poly([[-22, -6], [-26, -30], [-14, -24], [-13, -6]], shade(sp.body, 0.08));
+          poly([[22, -6], [25, -26], [14, -22], [13, -6]], shade(sp.body, 0.18));
+          treeSpark(-8, -56, 4.4, "#ffffff"); treeSpark(14, -44, 3.4, "#eefaff");
+          treeEye(-5.5, -26, 3.4, o); treeEye(5.5, -26, 3.4, o);
+          treeMouth(0, -19, o); treeCheek(-11, -20); treeCheek(11, -20);
+        } else if (tier === 3) { // 雪兔兔：雪兔（跳躍由外層加強）
+          ellipse(-20, -18, 8.5, 8, "#ffffff"); // 圓尾巴
+          ellipse(-3, -20, 23, 17, sp.body);
+          ellipse(0, -14, 15, 10, "#ffffff");
+          ellipse(-13, -5, 11, 5.5, shade(sp.body, -0.06)); // 後腳
+          ellipse(15, -4, 8, 4.6, shade(sp.body, -0.06));
+          // 長耳朵（跳動時擺動）
+          const earSway = o.moving && !o.sleeping ? Math.sin(t * 9) * 0.16 : Math.sin(t * 2.4) * 0.05;
+          for (const s of [-1, 1]) {
+            ctx.save(); ctx.translate(17 + s * 5, -44); ctx.rotate(s * 0.14 + earSway + (o.sleeping ? s * 0.5 : 0));
+            ellipse(0, -14, 5.5, 16, sp.body);
+            ellipse(0, -14, 2.8, 11, sp.accent);
+            ctx.restore();
+          }
+          ellipse(19, -36, 14.5, 13, sp.body); // 頭
+          treeEye(23, -38, 3.6, o);
+          ellipse(31, -33, 2.8, 2.2, "#f28ab0"); // 鼻子
+          treeCheek(15, -30);
+          ctx.fillStyle = "#ffffff"; rr(27, -29, 5, 6, 1.6); ctx.fill(); // 門牙
+          ctx.strokeStyle = "rgba(160,180,195,0.8)"; ctx.lineWidth = 1.2;
+          ctx.beginPath(); ctx.moveTo(29.5, -29); ctx.lineTo(29.5, -23); ctx.stroke();
+        } else if (tier === 4) { // 冰翼鳥：冰鳥
+          const flap = o.sleeping ? 0.1 : Math.sin(t * (o.moving ? 13 : 7)) * 0.5;
+          // 冰晶尾羽
+          for (let i = -1; i <= 1; i++) {
+            poly([[-8 + i * 5, -14], [-20 + i * 7, 4 + Math.abs(i) * -3], [-2 + i * 5, -10]], shade(sp.body, 0.05 + i * 0.08));
+          }
+          for (const s of [-1, 1]) { // 冰晶翅膀
+            ctx.save(); ctx.translate(s * 14, -38); ctx.rotate(s * (0.5 + flap));
+            poly([[0, 0], [s * 34, -16], [s * 28, 2], [s * 36, 8], [s * 14, 10]], "rgba(190,230,250,0.92)");
+            poly([[0, 2], [s * 22, -6], [s * 16, 8]], "rgba(240,252,255,0.9)");
+            ctx.restore();
+          }
+          ellipse(0, -32, 18, 23, sp.body);
+          ellipse(0, -24, 11.5, 14, "#ffffff");
+          ellipse(0, -54, 14, 13, shade(sp.body, 0.1));
+          // 冰晶冠
+          poly([[-8, -62], [-4, -78], [0, -64]], shade(sp.body, 0.2));
+          poly([[0, -64], [4, -82], [8, -62]], "#ffffff");
+          poly([[6, -62], [12, -74], [13, -60]], shade(sp.body, 0.12));
+          treeEye(-6.5, -55, 3.4, o); treeEye(6.5, -55, 3.4, o);
+          ctx.fillStyle = "#e8a13a";
+          ctx.beginPath(); ctx.moveTo(-4, -49); ctx.lineTo(4, -49); ctx.lineTo(0, -43); ctx.closePath(); ctx.fill();
+          treeCheek(-11, -48); treeCheek(11, -48);
+          treeSpark(-18, -58, 3.8, "#ffffff"); treeSpark(19, -40, 3.2, "#eefaff");
+        } else { // 極光鹿：麋鹿＋極光緞帶
+          // 極光緞帶（身體後方流動）
+          const aurora = ["rgba(120,240,190,0.55)", "rgba(140,200,250,0.5)", "rgba(200,150,250,0.45)"];
+          aurora.forEach((c, i) => {
+            ctx.strokeStyle = c; ctx.lineWidth = 7 - i * 1.4; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(-18, -46 + i * 6);
+            ctx.quadraticCurveTo(-38, -56 + i * 8 + Math.sin(t * 2.2 + i * 1.4) * 6,
+              -44, -34 + i * 7 + Math.sin(t * 2.8 + i) * 5);
+            ctx.stroke();
+          });
+          treeQuadBody(sp, o, { bodyY: -32, bodyRx: 25, bodyRy: 16 });
+          treeSpark(-12, -42, 3.8, "#ffffff"); treeSpark(4, -36, 3.2, sp.accent);
+          ellipse(-8, -30, 3, 3, "rgba(255,255,255,0.75)"); ellipse(10, -44, 2.6, 2.6, "rgba(255,255,255,0.75)");
+          const hx = 24, hy = o.sleeping ? -42 : -48;
+          // 大鹿角（帶極光光點）
+          ctx.strokeStyle = "#c8dcea"; ctx.lineWidth = 3.8; ctx.lineCap = "round";
+          for (const s of [-1, 1]) {
+            ctx.beginPath();
+            ctx.moveTo(hx + s * 6, hy - 12); ctx.quadraticCurveTo(hx + s * 16, hy - 26, hx + s * 14, hy - 40);
+            ctx.moveTo(hx + s * 11, hy - 22); ctx.lineTo(hx + s * 20, hy - 27);
+            ctx.moveTo(hx + s * 14, hy - 32); ctx.lineTo(hx + s * 22, hy - 35);
+            ctx.stroke();
+          }
+          treeSpark(hx - 15, hy - 42, 3.8, sp.accent); treeSpark(hx + 16, hy - 38, 3.2, "#ffffff");
+          ellipse(hx - 11, hy - 8, 7, 4.6, shade(sp.body, -0.08), -0.5); // 耳朵
+          ellipse(hx, hy, 14.5, 13, sp.body);
+          ellipse(hx + 8, hy + 5, 8.5, 6.4, sp.belly);
+          ellipse(hx + 14, hy + 2, 3.2, 2.6, "#5a7a8a");
+          treeEye(hx + 3, hy - 3, 3.6, o); treeCheek(hx - 6, hy + 4);
+          ellipse(-27, -38 + Math.sin(t * 3.6) * 3, 6.5, 8, "#ffffff"); // 短尾
+        }
+      }
+      /* 影族：暗影幽靈，半透明漂移（發光眼睛） */
+      function treeDrawShadow(sp, tier, o) {
+        const t = o.t;
+        ctx.save(); ctx.globalAlpha *= 0.9;
+        if (tier === 1 || tier === 2) { // 影團團／夜瞳子：影子團＋波浪下擺
+          const big = tier === 2;
+          ctx.fillStyle = sp.body;
+          ctx.beginPath();
+          ctx.moveTo(-19, -12);
+          ctx.quadraticCurveTo(-23, -50, 0, big ? -58 : -52);
+          ctx.quadraticCurveTo(23, -50, 19, -12);
+          for (let i = 0; i < 4; i++) {
+            const x0 = 19 - i * 9.5;
+            ctx.quadraticCurveTo(x0 - 4.75, -4 + Math.sin(t * 4.4 + i * 1.7) * 3.6, x0 - 9.5, -12);
+          }
+          ctx.closePath(); ctx.fill();
+          ellipse(-7, -44, 7, 10, "rgba(255,255,255,0.13)", 0.3);
+          if (big) { // 夜瞳子：一顆大眼睛
+            ellipse(0, -36, 11, 12.5, "#ffffff");
+            if (o.sleeping || o.blink) {
+              ctx.strokeStyle = "#3a3450"; ctx.lineWidth = 3; ctx.lineCap = "round";
+              ctx.beginPath(); ctx.arc(0, -38, 8, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+            } else {
+              const lookX = Math.sin(t * 1.3) * 2.6;
+              ellipse(lookX, -36, 6, 7, sp.accent);
+              ellipse(lookX, -36, 3.2, 4.2, "#2a2438");
+              ellipse(lookX - 2, -39.5, 1.7, 2.4, "#ffffff");
+            }
+            treeCheek(-13, -24); treeCheek(13, -24);
+            treeSpark(15, -52, 3.6, sp.accent);
+          } else {
+            treeEye(-6.5, -34, 3.8, o, "#ffe89a"); treeEye(6.5, -34, 3.8, o, "#ffe89a");
+            ctx.strokeStyle = "#ffe89a"; ctx.lineWidth = 2; ctx.lineCap = "round";
+            if (!o.sleeping) { ctx.beginPath(); ctx.arc(0, -27, 4.4, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke(); }
+            treeCheek(-12, -27); treeCheek(12, -27);
+          }
+        } else if (tier === 3) { // 蝠翼兒：蝙蝠
+          const flap = o.sleeping ? 0.06 : Math.sin(t * (o.moving ? 15 : 9)) * 0.5;
+          for (const s of [-1, 1]) { // 蝠翼（扇形膜＋骨架）
+            ctx.save(); ctx.translate(s * 10, -40); ctx.rotate(s * flap * 0.7);
+            ctx.fillStyle = shade(sp.body, -0.08);
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.quadraticCurveTo(s * 22, -18, s * 38, -14);
+            ctx.quadraticCurveTo(s * 32, -2, s * 30, 6);
+            ctx.quadraticCurveTo(s * 22, 0, s * 18, 10);
+            ctx.quadraticCurveTo(s * 10, 3, 0, 10);
+            ctx.closePath(); ctx.fill();
+            ctx.strokeStyle = shade(sp.body, 0.22); ctx.lineWidth = 2.2;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(s * 37, -13);
+            ctx.moveTo(0, 2); ctx.lineTo(s * 29, 5); ctx.stroke();
+            ctx.restore();
+          }
+          ellipse(0, -32, 16, 19, sp.body);
+          ellipse(0, -24, 10, 12, sp.belly);
+          for (const s of [-1, 1]) { // 大耳朵
+            ctx.fillStyle = sp.body; ctx.beginPath();
+            ctx.moveTo(s * 5, -48); ctx.lineTo(s * 13, -68); ctx.lineTo(s * 17, -46);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = sp.accent; ctx.beginPath();
+            ctx.moveTo(s * 9, -49); ctx.lineTo(s * 13, -60); ctx.lineTo(s * 14.5, -48);
+            ctx.closePath(); ctx.fill();
+          }
+          treeEye(-6, -40, 3.6, o, "#ffe89a"); treeEye(6, -40, 3.6, o, "#ffe89a");
+          // 小獠牙
+          poly([[-4.5, -33], [-1.5, -33], [-3, -28.5]], "#ffffff");
+          poly([[1.5, -33], [4.5, -33], [3, -28.5]], "#ffffff");
+          treeCheek(-11, -34); treeCheek(11, -34);
+        } else if (tier === 4) { // 影月狐：影子狐狸＋月亮紋
+          const wag = Math.sin(t * 3.6) * 4;
+          ellipse(-31, -26 + wag * 0.5, 16, 10.5, sp.body, 0.5); // 大尾巴
+          ellipse(-41, -34 + wag * 0.5, 7.5, 5.6, sp.belly, 0.5);
+          treeQuadBody(sp, o, {});
+          ctx.font = "15px sans-serif"; ctx.textAlign = "center";
+          ctx.fillText("🌙", -8, -36); // 身側月亮紋
+          treeSpark(8, -44, 3.6, sp.accent);
+          const hx = 24, hy = o.sleeping ? -38 : -44;
+          for (const s of [-1, 1]) { // 狐耳
+            ctx.fillStyle = sp.body; ctx.beginPath();
+            ctx.moveTo(hx + s * 4, hy - 11); ctx.lineTo(hx + s * 13, hy - 31); ctx.lineTo(hx + s * 16, hy - 7);
+            ctx.closePath(); ctx.fill();
+            ctx.fillStyle = sp.accent; ctx.beginPath();
+            ctx.moveTo(hx + s * 8, hy - 12); ctx.lineTo(hx + s * 12, hy - 23); ctx.lineTo(hx + s * 13.5, hy - 10);
+            ctx.closePath(); ctx.fill();
+          }
+          ellipse(hx, hy, 15.5, 14, sp.body);
+          ellipse(hx + 9, hy + 6, 9, 6.6, sp.belly);
+          ellipse(hx + 15, hy + 3, 3.2, 2.6, "#2a2438");
+          treeEye(hx + 4, hy - 3, 3.8, o, "#ffe89a");
+          treeCheek(hx - 6, hy + 5);
+        } else { // 夢魘馬：夢魘馬＋火焰鬃毛
+          const flick = Math.sin(t * 7) * 2.4;
+          // 火焰尾巴
+          for (let i = 0; i < 3; i++) {
+            ellipse(-30 - i * 3, -34 + i * 8 + flick * (i * 0.5), 8 - i, 13 - i * 2,
+              i === 1 ? "#e88ad9" : sp.accent, 0.55);
+          }
+          treeQuadBody(sp, o, { bodyY: -33, bodyRx: 26, bodyRy: 16 });
+          treeSpark(-10, -44, 3.8, sp.accent); treeSpark(8, -38, 3.2, "#ffffff");
+          const hx = 27, hy = o.sleeping ? -46 : -54;
+          // 脖子＋火焰鬃毛
+          capsule(16, -40, hx - 4, hy + 8, 15, sp.body);
+          for (let i = 0; i < 4; i++) {
+            ellipse(14 + i * 3.4, -52 + i * 6.5 + flick * 0.6, 6.5, 11,
+              i % 2 ? "#e88ad9" : sp.accent, 0.5);
+          }
+          // 馬頭（長臉）＋耳朵＋獨角
+          ctx.save(); ctx.translate(hx, hy); ctx.rotate(0.32);
+          ellipse(0, 0, 11, 15, sp.body);
+          ellipse(2, 11, 8, 8.5, sp.belly);
+          ellipse(5, 14, 2.6, 2.2, "#2a2438");
+          ctx.restore();
+          ctx.fillStyle = sp.body; ctx.beginPath();
+          ctx.moveTo(hx - 8, hy - 10); ctx.lineTo(hx - 5, hy - 24); ctx.lineTo(hx + 1, hy - 12);
+          ctx.closePath(); ctx.fill();
+          poly([[hx + 3, hy - 12], [hx + 9, hy - 30], [hx + 10, hy - 10]], "#e6defb"); // 獨角
+          treeSpark(hx + 10, hy - 32, 4, sp.accent);
+          treeEye(hx + 2, hy - 4, 3.8, o, "#ff9ad9");
+          treeCheek(hx - 7, hy + 3);
+        }
+        ctx.restore();
+      }
+      const TREE_RACE_DRAW = [
+        treeDrawBeast, treeDrawFeather, treeDrawWater, treeDrawPlant,
+        treeDrawBug, treeDrawRock, treeDrawIce, treeDrawShadow,
+      ];
+      /* 每族的懸浮高度與移動律動：陸行貼地、飛行懸浮、水泡游動、靈植漂浮、
+         蟲族依等級、岩族沉重、冰族滑行、影族漂移。回傳 {hover, bob, tilt, squash} */
+      function treePetMotion(race, tier, t, moving, sleeping) {
+        const m = moving && !sleeping;
+        switch (race) {
+          case 0: return { hover: 0, bob: m ? Math.abs(Math.sin(t * 7.5)) * 4.5 : Math.sin(t * 2.2) * 1.1, tilt: 0, squash: 0 };
+          case 1: return { hover: sleeping ? 4 : 24, bob: Math.sin(t * (m ? 5.2 : 3)) * (sleeping ? 1 : 3.6), tilt: m ? Math.sin(t * 5.2) * 0.05 : 0, squash: 0 };
+          case 2: return { hover: sleeping ? 6 : 17, bob: Math.sin(t * (sleeping ? 0.9 : 2.4)) * (sleeping ? 1.4 : 3.2), tilt: 0, squash: 0 };
+          case 3: return { hover: sleeping ? 3 : 13, bob: Math.sin(t * (sleeping ? 1.1 : 1.9)) * 3, tilt: Math.sin(t * 1.6) * 0.045, squash: 0 };
+          case 4: {
+            const fly = tier === 3 || tier === 5;
+            return { hover: fly ? (sleeping ? 5 : 26) : 0,
+              bob: fly ? Math.sin(t * (m ? 7 : 4.4)) * 3.4 : (m && tier === 1 ? Math.abs(Math.sin(t * 8)) * 2 : Math.sin(t * 2.2) * 0.8),
+              tilt: tier === 2 ? Math.sin(t * 2.2) * 0.04 : 0, squash: 0 };
+          }
+          case 5: return { hover: 0, bob: m ? Math.abs(Math.sin(t * 5.4)) * 2.2 : 0, tilt: 0,
+            squash: m ? Math.sin(t * 10.8) * 0.035 : Math.sin(t * 1.8) * 0.01 };
+          case 6: return { hover: tier === 4 ? (sleeping ? 4 : 22) : 0,
+            bob: tier === 4 ? Math.sin(t * 3.4) * 3.2
+              : m ? (tier === 3 ? Math.abs(Math.sin(t * 8.6)) * 7 : Math.sin(t * 3) * 1.4)
+              : Math.sin(t * 2) * 0.9,
+            tilt: m && tier !== 3 && tier !== 4 ? Math.sin(t * 3) * 0.06 : 0, squash: 0 };
+          default: return { hover: sleeping ? 2 : 11, bob: Math.sin(t * (sleeping ? 1 : 1.7)) * 3.4,
+            tilt: Math.sin(t * 1.3) * 0.05, squash: 0 };
+        }
+      }
+      function treeDrawPet(t, pos, tier, speciesIdx, scale, alpha, sleeping) {
+        const [px, py] = iso(pos.x, pos.y);
+        treeDrawPetAt(t, px, py, tier, speciesIdx, scale, alpha, sleeping, pos);
+      }
+      /* 老年體色混入灰白：往淺灰色靠攏（去飽和＋提亮） */
+      function treeGreyMix(hex, k) {
+        const n = parseInt(hex.slice(1), 16);
+        let r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
+        const target = ((r + g + b) / 3) * 0.35 + 205 * 0.65;
+        r += (target - r) * k; g += (target - g) * k; b += (target - b) * k;
+        return "rgb(" + (r | 0) + "," + (g | 0) + "," + (b | 0) + ")";
+      }
+      /* 在任意畫布座標繪製妖獸（房間與圖鑑小 canvas 共用同一繪製函式）。
+         silhouette=true 時整體壓成黑色剪影（圖鑑未收集）。
+         age＝老化階段（treeAgeStageOf 結果或 TREE_AGE_STAGES 項目）；圖鑑不傳＝成年標準型。 */
+      function treeDrawPetAt(t, px, py, tier, speciesIdx, scale, alpha, sleeping, pos, silhouette, age) {
+        const baseSp = TREE_SPECIES[tier - 1][speciesIdx];
+        const ageSt = age || (pos && pos.age) ||
+          { key: "adult", scale: 1, eyeK: 1, speedK: 1, glowK: 1 };
+        const elder = ageSt.key === "elder";
+        const sp = elder ? {
+          name: baseSp.name,
+          body: treeGreyMix(baseSp.body, 0.48),
+          belly: treeGreyMix(baseSp.belly, 0.3),
+          accent: treeGreyMix(baseSp.accent, 0.38),
+        } : baseSp;
+        const moving = !!(pos && pos.moving);
+        const dozing = !!(pos && pos.dozing) && !sleeping;
+        const restSleep = !!sleeping || dozing;
+        const motion = treePetMotion(speciesIdx, tier, t * ageSt.speedK, moving, restSleep);
+        const size = (0.84 + tier * 0.085) * scale * ageSt.scale;
+        const baseAlpha = alpha == null ? 1 : alpha;
+        ctx.save();
+        ctx.globalAlpha = baseAlpha;
         if (sleeping) { // 睡墊
           ellipse(px, py + 3, 38, 13, "#357068");
           ellipse(px, py + 1, 31, 10.5, "#3d7d72");
         }
-        ellipse(px, py + 3, 24 * size, 8 * size, "rgba(60,35,15,0.26)");
-        if (tier >= 4) treeDrawGlow(px, py - 34 * size, 62 * size, "rgba(255,240,200,0.22)");
-        ctx.translate(px, py - hop);
-        ctx.scale(size * (pos.flip || 1), size);
-        const breathe = sleeping ? Math.sin(t * 1.7) * 0.03 : Math.sin(t * 2.6) * 0.015;
-        ctx.scale(1 + breathe, 1 - breathe);
-        // 尾巴（身體後）
-        ctx.lineCap = "round";
-        if (sp.tail === "ball" || sp.tail === "fluff") {
-          ellipse(24, -16, sp.tail === "fluff" ? 13 : 9, sp.tail === "fluff" ? 11 : 8, shade(sp.body, 0.22));
-        } else if (sp.tail === "curl") {
-          ctx.strokeStyle = shade(sp.body, -0.08); ctx.lineWidth = 6;
-          ctx.beginPath(); ctx.moveTo(20, -14);
-          ctx.quadraticCurveTo(36, -20, 32 + Math.sin(t * 3) * 3, -32); ctx.stroke();
-        } else if (sp.tail === "leaf" || sp.tail === "fin") {
-          ellipse(29, -18, 13, 6.5, shade(sp.body, -0.12), -0.6);
-          ellipse(29, -10, 11, 5.5, shade(sp.body, 0.1), 0.35);
-        } else if (sp.tail === "star" || sp.tail === "bolt") {
-          ctx.strokeStyle = shade(sp.body, -0.15); ctx.lineWidth = 5;
-          ctx.beginPath(); ctx.moveTo(20, -14); ctx.lineTo(32, -24); ctx.lineTo(27, -24); ctx.lineTo(37, -36); ctx.stroke();
-          ctx.font = "15px 'PingFang TC','Microsoft JhengHei',sans-serif";
-          ctx.textAlign = "center"; ctx.fillText(sp.tail === "star" ? "⭐" : "⚡", 38, -38);
-        } else if (sp.tail === "flame") {
-          ellipse(29, -20 + Math.sin(t * 6) * 2, 8, 14, "#f29a4e", 0.4);
-          ellipse(29, -18 + Math.sin(t * 6 + 1) * 2, 4.6, 9, "#f8c84e", 0.4);
-        } else if (sp.tail === "rainbow") {
-          ["#e88a8a", "#f2c14e", "#7ba05b", "#7fb8d8"].forEach((c, i) => {
-            ctx.strokeStyle = c; ctx.lineWidth = 4;
-            ctx.beginPath(); ctx.moveTo(19, -12 - i * 3);
-            ctx.quadraticCurveTo(38, -16 - i * 4, 40, -30 - i * 3 + Math.sin(t * 3 + i) * 2); ctx.stroke();
-          });
+        // 地面影子（懸浮越高影子越小越淡）
+        const shadowK = clamp(1 - motion.hover / 90, 0.55, 1);
+        if (!silhouette) {
+          ellipse(px, py + 3, 26 * size * shadowK, 8.5 * size * shadowK,
+            "rgba(60,35,15," + (0.26 * shadowK) + ")");
         }
-        // 翅膀
-        if (sp.wing) {
-          const flap = sleeping ? 0.08 : Math.sin(t * (pos.moving ? 13 : 5)) * 0.35;
-          ctx.save(); ctx.translate(-14, -34); ctx.rotate(-0.5 - flap);
-          ellipse(-13, 0, 17, 8, "rgba(220,240,255,0.82)", -0.25); ctx.restore();
-          ctx.save(); ctx.translate(14, -34); ctx.rotate(0.5 + flap);
-          ellipse(13, 0, 17, 8, "rgba(220,240,255,0.72)", 0.25); ctx.restore();
+        if (tier >= 4 && !silhouette) { // ★4+ 發光：成年最明顯，幼年／老年較弱
+          treeDrawGlow(px, py - (36 + motion.hover) * size, 64 * size,
+            "rgba(255,240,200," + (0.22 * ageSt.glowK) + ")");
         }
-        // 腳
-        ellipse(-11, -2, 9, 5, shade(sp.body, -0.18));
-        ellipse(11, -2, 9, 5, shade(sp.body, -0.18));
-        // 身體
-        ellipse(0, -27, 25, 24, sp.body);
-        ellipse(0, -18, 15.5, 13.5, sp.belly);
-        // 花紋
-        if (sp.pattern === "spots") {
-          ellipse(-16, -38, 5, 4, shade(sp.body, -0.22));
-          ellipse(17, -30, 4.2, 3.4, shade(sp.body, -0.22));
-          ellipse(12, -44, 3.4, 2.8, shade(sp.body, 0.25));
-        } else if (sp.pattern === "stripes") {
-          ctx.strokeStyle = shade(sp.body, -0.25); ctx.lineWidth = 3.4;
-          for (let i = 0; i < 3; i++) {
-            ctx.beginPath(); ctx.moveTo(-20 + i * 4, -42 + i * 7);
-            ctx.quadraticCurveTo(-12, -38 + i * 7, -19 + i * 4, -32 + i * 7); ctx.stroke();
-          }
-        } else if (sp.pattern === "stars" || sp.pattern === "bubbles") {
-          ctx.font = "10px 'PingFang TC','Microsoft JhengHei',sans-serif";
-          ctx.textAlign = "center";
-          ctx.globalAlpha = (alpha == null ? 1 : alpha) * 0.85;
-          ctx.fillText(sp.pattern === "stars" ? "✦" : "○", -15, -40);
-          ctx.fillText(sp.pattern === "stars" ? "✦" : "○", 16, -34);
-          ctx.fillText(sp.pattern === "stars" ? "✦" : "○", 10, -47);
-          ctx.globalAlpha = alpha == null ? 1 : alpha;
-        }
-        // 手
-        const armSwing = pos.moving ? Math.sin(t * 7.5) * 5 : Math.sin(t * 2.4) * 2;
-        ellipse(-24, -24 + armSwing * 0.4, 6.5, 10, shade(sp.body, -0.1), 0.35);
-        ellipse(24, -24 - armSwing * 0.4, 6.5, 10, shade(sp.body, -0.1), -0.35);
-        // 耳朵
-        if (sp.ear === "round") {
-          ellipse(-16, -49, 8.5, 8.5, sp.body); ellipse(16, -49, 8.5, 8.5, sp.body);
-          ellipse(-16, -49, 4.4, 4.4, "#f6c9c0"); ellipse(16, -49, 4.4, 4.4, "#f6c9c0");
-        } else if (sp.ear === "point" || sp.ear === "flame") {
-          for (const s of [-1, 1]) {
-            ctx.fillStyle = sp.ear === "flame" ? "#f29a4e" : sp.body;
-            ctx.beginPath();
-            ctx.moveTo(s * 10, -46); ctx.lineTo(s * 19, -66 - (sp.ear === "flame" ? Math.sin(t * 6 + s) * 3 : 0));
-            ctx.lineTo(s * 23, -42); ctx.closePath(); ctx.fill();
-            ctx.fillStyle = "#f6c9c0";
-            ctx.beginPath(); ctx.moveTo(s * 14, -47); ctx.lineTo(s * 18, -58); ctx.lineTo(s * 20, -45); ctx.closePath(); ctx.fill();
-          }
-        } else if (sp.ear === "long") {
-          ellipse(-15, -62, 6.5, 17, sp.body, -0.22); ellipse(15, -62, 6.5, 17, sp.body, 0.22);
-          ellipse(-15, -62, 3.2, 11, "#f6c9c0", -0.22); ellipse(15, -62, 3.2, 11, "#f6c9c0", 0.22);
-        } else if (sp.ear === "leaf") {
-          ellipse(-11, -56, 11, 5.5, "#57a05e", -0.6);
-          ellipse(11, -58, 12, 6, "#6fbc72", 0.6);
-          capsule(0, -50, 0, -58, 3, "#4e9a5e");
-        } else if (sp.ear === "fin") {
-          ellipse(-24, -40, 11, 6, shade(sp.body, 0.18), -0.7);
-          ellipse(24, -40, 11, 6, shade(sp.body, 0.18), 0.7);
-        }
-        // 角／冠
-        if (sp.horn === "moon" || sp.crown === "moon") {
-          ctx.font = "19px 'PingFang TC','Microsoft JhengHei',sans-serif";
-          ctx.textAlign = "center"; ctx.fillText("🌙", 0, -58);
-        } else if (sp.horn === "star") {
-          ctx.font = "18px 'PingFang TC','Microsoft JhengHei',sans-serif";
-          ctx.textAlign = "center"; ctx.fillText("⭐", 0, -58);
-        } else if (sp.horn === "bolt") {
-          ctx.font = "17px 'PingFang TC','Microsoft JhengHei',sans-serif";
-          ctx.textAlign = "center"; ctx.fillText("⚡", 0, -58);
-        } else if (sp.horn === "crystal" || sp.crown === "crystal") {
-          ctx.fillStyle = "#a8e0f0";
-          ctx.beginPath(); ctx.moveTo(0, -70); ctx.lineTo(7, -52); ctx.lineTo(-7, -52); ctx.closePath(); ctx.fill();
-          ctx.fillStyle = "rgba(255,255,255,0.65)";
-          ctx.beginPath(); ctx.moveTo(0, -70); ctx.lineTo(3.4, -52); ctx.lineTo(-1, -52); ctx.closePath(); ctx.fill();
-        } else if (sp.horn === "antler") {
-          ctx.strokeStyle = "#8a623f"; ctx.lineWidth = 3.4; ctx.lineCap = "round";
-          for (const s of [-1, 1]) {
-            ctx.beginPath(); ctx.moveTo(s * 9, -50); ctx.lineTo(s * 16, -66);
-            ctx.moveTo(s * 13, -59); ctx.lineTo(s * 20, -62);
-            ctx.moveTo(s * 15, -63); ctx.lineTo(s * 15, -71); ctx.stroke();
-          }
-        } else if (sp.crown === "flower") {
-          ctx.font = "16px 'PingFang TC','Microsoft JhengHei',sans-serif";
-          ctx.textAlign = "center";
-          ctx.fillText("🌸", -9, -54); ctx.fillText("🌼", 8, -56);
-        }
-        // 臉：眼睛（眨眼／睡覺閉眼）、嘴、腮紅
-        const blink = !sleeping && (t * 0.45 + tier) % 3.4 < 0.09;
-        ctx.strokeStyle = "#3a2e28"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
-        for (const s of [-1, 1]) {
-          if (sleeping || blink) {
-            ctx.beginPath(); ctx.arc(s * 9, -36, 3.6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-          } else {
-            ellipse(s * 9, -37, 3.4, 4.6, "#3a2e28");
-            ellipse(s * 9 - 1.1, -38.6, 1.2, 1.7, "#ffffff");
+        ctx.translate(px, py - (motion.hover + motion.bob) * size);
+        ctx.scale(size * ((pos && pos.flip) || 1), size);
+        if (motion.tilt) ctx.rotate(motion.tilt);
+        const breathe = restSleep ? Math.sin(t * 1.7) * 0.03 : Math.sin(t * 2.6 * ageSt.speedK) * 0.014;
+        ctx.scale(1 + breathe + motion.squash, 1 - breathe - motion.squash);
+        const o = {
+          t: t * ageSt.speedK, moving, sleeping: restSleep,
+          eyeK: ageSt.eyeK, elder, ageKey: ageSt.key,
+          blink: !restSleep && (t * 0.45 + tier * 1.7 + speciesIdx) % 3.4 < 0.09,
+        };
+        TREE_RACE_DRAW[speciesIdx](sp, tier, o);
+        if (tier === 5 && !restSleep && !silhouette) { // ★5 環繞星光（成年最盛）
+          const sparks = ageSt.key === "adult" ? 5 : 3;
+          for (let i = 0; i < sparks; i++) {
+            const a = t * 1.8 + i * 2.1;
+            treeSpark(Math.cos(a) * 34, -36 + Math.sin(a) * 24,
+              3.6 * ageSt.glowK, "#ffe89a");
           }
         }
-        if (sleeping) {
-          ellipse(0, -28, 3, 3.8, "#8a5a4e");
-        } else {
-          ctx.beginPath(); ctx.arc(0, -31, 4.6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
-        }
-        ellipse(-17, -29, 5.2, 3.4, "rgba(244,150,160,0.65)");
-        ellipse(17, -29, 5.2, 3.4, "rgba(244,150,160,0.65)");
         ctx.restore();
-        // 睡眠 Zzz（不受 flip 影響）
-        if (sleeping) {
+        if (silhouette) { // 黑色剪影：只保留已繪像素的形狀
           ctx.save();
-          ctx.globalAlpha = alpha == null ? 1 : alpha;
+          ctx.globalCompositeOperation = "source-in";
+          ctx.fillStyle = "rgba(18,24,32,0.92)";
+          ctx.fillRect(-600, -600, 1200, 1200); // 圖鑑專用小 canvas，整幅壓成剪影
+          ctx.restore();
+        }
+        // 睡眠 Zzz（不受 flip 影響；老年打盹只冒一個小 z）
+        if (sleeping || dozing) {
+          ctx.save();
           ctx.fillStyle = "rgba(240,248,245,0.9)";
-          for (let i = 0; i < 3; i++) {
+          for (let i = 0; i < (dozing ? 1 : 3); i++) {
             const ph = (t * 0.4 + i / 3) % 1;
-            ctx.globalAlpha = (alpha == null ? 1 : alpha) * Math.sin(ph * Math.PI) * 0.9;
+            ctx.globalAlpha = baseAlpha * Math.sin(ph * Math.PI) * 0.9;
             ctx.font = "900 " + (11 + ph * 9) + "px 'PingFang TC','Microsoft JhengHei',sans-serif";
-            ctx.fillText("Z", px + 18 + ph * 13, py - 58 - ph * 24);
+            ctx.fillText("Z", px + 20 + ph * 13, py - (58 + motion.hover) * size - ph * 24);
           }
           ctx.restore();
         }
@@ -3573,7 +4798,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             // 離開：妖獸化光上升淡出，新種子同時冒出
             const u = animAge / 1800;
             treeDrawTree(t, "seed", 0, 0.5 + u * 0.5, u);
-            const pos = { x: TREE_X, y: TREE_Y + 0.85 - u * 0.4, moving: false, flip: 1 };
+            const pos = { x: TREE_X, y: TREE_Y + 0.85 - u * 0.4, moving: false, flip: 1,
+              age: TREE_AGE_STAGES[treeAnim.ghost.age == null ? 3 : treeAnim.ghost.age] };
             ctx.save();
             ctx.translate(0, -u * 46);
             treeDrawPet(t, pos, treeAnim.ghost.tier, treeAnim.ghost.species, 1, 1 - u, false);
@@ -3631,11 +4857,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (treeState.phase === "pet") {
           const pet = treeState.pet, sp = treeSpeciesOf(pet);
           const pos = treePetPos(Date.now());
-          [sx, sy] = toScreen(pos.x, pos.y, 86);
+          const ageSt = treeAgeStageOf(pet, Date.now());
+          [sx, sy] = toScreen(pos.x, pos.y, 86 * ageSt.scale);
           const thirsty = treeIsDaytime(Date.now()) && Date.now() - pet.lastDrinkAt >= 20 * TREE_MIN;
-          text = sp.name + " " + "★".repeat(pet.tier) + " " +
+          const ageLabel = ageSt.label;
+          text = treePetLabel(pet) + " " + "★".repeat(pet.tier) + "・" + ageLabel + " " +
             "❤️".repeat(pet.hp) + "🤍".repeat(5 - pet.hp) +
-            (pos.sleeping ? " 💤" : thirsty ? " 💧口渴" : "");
+            (pos.sleeping ? " 💤" : thirsty ? " 💧口渴" : pos.dozing ? " 💤打盹" : "");
         } else if (treeState.phase === "fruit") {
           [sx, sy] = toScreen(TREE_X, TREE_Y, 118);
           text = "🍎 神奇果實 · 敲敲看";
@@ -3645,16 +4873,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           text = (st.key === "seed" ? "🌱" : st.key === "fruitTree" ? "🍎" : "🌳") +
             " 生命樹 · " + st.label;
         }
-        ctx.font = "700 12px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
-        const w = ctx.measureText(text).width + 22;
+        const lk = labelScale();
+        ctx.font = "700 " + (12 * lk) + "px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
+        const w = ctx.measureText(text).width + 22 * lk, h = 22 * lk;
         const bx = clamp(sx - w / 2, 6, Math.max(6, viewW - w - 6));
-        const by = Math.max(52, sy - 12 + Math.sin(t * 2) * 1.2);
+        const by = Math.max(52, sy - 12 * lk + Math.sin(t * 2) * 1.2);
         ctx.fillStyle = "rgba(10,36,33,0.68)";
-        rr(bx, by, w, 22, 11); ctx.fill();
+        rr(bx, by, w, h, h / 2); ctx.fill();
         ctx.strokeStyle = "rgba(255,233,191,0.4)"; ctx.lineWidth = 1;
-        rr(bx, by, w, 22, 11); ctx.stroke();
+        rr(bx, by, w, h, h / 2); ctx.stroke();
         ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(text, bx + w / 2, by + 11.5);
+        ctx.fillText(text, bx + w / 2, by + h / 2 + 0.5);
       }
       function treeHit(px, py) {
         if (!unlocked || (typeof bossMode !== "undefined" && bossMode)) return false;
@@ -3673,6 +4902,105 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
         const dx = (px - cx) / rx, dy = (py - cy) / ry;
         return dx * dx + dy * dy <= 1;
+      }
+
+      /* ---------- 妖獸圖鑑：點書架開啟，40 格（8 種族 × 5 等級） ----------
+         收集紀錄存 state.collected（"tier-species" 陣列，全房間共用）；
+         已孵出過顯示彩色造型，未出現過顯示黑色剪影（名字照樣顯示）。
+         面板在舞台卡內，浮動視窗（PiP）裡也能開；老闆鍵／未解鎖不顯示。 */
+      const treeDexOverlay = document.getElementById("dex-overlay");
+      const treeDexBody = document.getElementById("dex-body");
+      const treeDexProgress = document.getElementById("dex-progress");
+      let treeDexOpen = false;
+      let treeDexSig = null; // 已渲染的收集簽名，沒變就不重建（避免輪詢閃爍）
+      function treeShelfHit(px, py) {
+        if (!unlocked || (typeof bossMode !== "undefined" && bossMode)) return false;
+        const k = Math.max(scaleK, 0.55);
+        const [cx, cy] = toScreen(0.4, 2.0, 60); // 左牆書架中心
+        const dx = (px - cx) / (52 * k), dy = (py - cy) / (80 * k);
+        return dx * dx + dy * dy <= 1;
+      }
+      function treeDexCollectedSet() {
+        const list = treeState && Array.isArray(treeState.collected) ? treeState.collected : [];
+        return new Set(list);
+      }
+      function treeDexRender() {
+        if (!treeDexBody) return;
+        const collected = treeDexCollectedSet();
+        const sig = [...collected].sort().join(",");
+        if (sig === treeDexSig && treeDexBody.childElementCount) return;
+        treeDexSig = sig;
+        if (treeDexProgress) {
+          treeDexProgress.textContent = "已收集 " + collected.size + " / 40";
+        }
+        treeDexBody.textContent = "";
+        const mainCtx = ctx;
+        try {
+        for (let race = 0; race < 8; race++) {
+          const section = document.createElement("section");
+          section.className = "dex-race";
+          const head = document.createElement("h3");
+          const raceGot = [1, 2, 3, 4, 5].filter((tier) => collected.has(tier + "-" + race)).length;
+          head.textContent = TREE_RACES[race] + "　" + raceGot + " / 5";
+          section.appendChild(head);
+          const grid = document.createElement("div");
+          grid.className = "dex-grid";
+          for (let tier = 1; tier <= 5; tier++) {
+            const got = collected.has(tier + "-" + race);
+            const cell = document.createElement("div");
+            cell.className = "dex-cell" + (got ? " got" : " miss");
+            const cv = document.createElement("canvas");
+            cv.width = 168; cv.height = 168;
+            cv.setAttribute("role", "img");
+            cv.setAttribute("aria-label",
+              treeLabelOf(tier, race) + " " + "★".repeat(tier) + (got ? "（已收集）" : "（尚未收集）"));
+            cell.appendChild(cv);
+            const nameEl = document.createElement("div");
+            nameEl.className = "dex-name";
+            nameEl.textContent = TREE_SPECIES[tier - 1][race].name;
+            cell.appendChild(nameEl);
+            const starEl = document.createElement("div");
+            starEl.className = "dex-stars";
+            starEl.textContent = "★".repeat(tier) + "☆".repeat(5 - tier);
+            cell.appendChild(starEl);
+            grid.appendChild(cell);
+            // 用與房間相同的繪製函式畫小圖（未收集壓成黑色剪影）
+            const cellCtx = cv.getContext("2d");
+            ctx = cellCtx;
+            cellCtx.scale(2, 2);
+            treeDrawPetAt(1.35 + tier * 0.37 + race, 42, 76, tier, race, 0.6, 1,
+              false, { moving: false, flip: 1 }, !got);
+          }
+          section.appendChild(grid);
+          treeDexBody.appendChild(section);
+        }
+        } finally {
+          ctx = mainCtx; // 無論如何切回房間畫布
+        }
+      }
+      function treeDexShow() {
+        if (!unlocked || (typeof bossMode !== "undefined" && bossMode)) return;
+        treeDexOpen = true;
+        treeDexSig = null; // 開啟時強制重畫一次，確保最新收集
+        treeDexRender();
+        if (treeDexOverlay) treeDexOverlay.hidden = false;
+        const closeBtn = document.getElementById("dex-close");
+        if (closeBtn) closeBtn.focus();
+      }
+      function treeDexHide() {
+        treeDexOpen = false;
+        if (treeDexOverlay) treeDexOverlay.hidden = true;
+      }
+      /* 圖鑑開著時有新妖獸誕生／收集更新：即時刷新（簽名沒變不重建） */
+      function treeDexRefresh() {
+        if (treeDexOpen) treeDexRender();
+      }
+      if (treeDexOverlay) {
+        treeDexOverlay.addEventListener("pointerdown", (ev) => {
+          if (ev.target === treeDexOverlay) treeDexHide(); // 點面板外面關閉
+        });
+        const closeBtn = document.getElementById("dex-close");
+        if (closeBtn) closeBtn.addEventListener("click", treeDexHide);
       }
 
 
@@ -4009,17 +5337,18 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       function drawNameTag(c) {
         const [sx, sy] = toScreen(c.x, c.y, visualZ(c));
         const st = statusOf(c);
-        ctx.font = "700 11.5px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
+        const lk = labelScale();
+        ctx.font = "700 " + (11.5 * lk) + "px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
         const nameW = ctx.measureText(c.name).width;
-        const w = nameW + 34;
+        const w = nameW + 34 * lk, h = 18 * lk;
         ctx.fillStyle = c.isPlayer ? "rgba(23,126,112,0.88)" : "rgba(10,36,33,0.66)";
-        rr(sx - w / 2, sy + 7, w, 18, 9); ctx.fill();
+        rr(sx - w / 2, sy + 7 * lk, w, h, h / 2); ctx.fill();
         // 狀態顏色點
-        ellipse(sx - w / 2 + 11, sy + 16, 4.2, 4.2, st.color);
+        ellipse(sx - w / 2 + 11 * lk, sy + 16 * lk, 4.2 * lk, 4.2 * lk, st.color);
         ctx.strokeStyle = "rgba(255,255,255,0.85)"; ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.arc(sx - w / 2 + 11, sy + 16, 4.2, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(sx - w / 2 + 11 * lk, sy + 16 * lk, 4.2 * lk, 0, Math.PI * 2); ctx.stroke();
         ctx.fillStyle = "#fff"; ctx.textAlign = "left"; ctx.textBaseline = "middle";
-        ctx.fillText(c.name, sx - w / 2 + 19, sy + 16.5);
+        ctx.fillText(c.name, sx - w / 2 + 19 * lk, sy + 16.5 * lk);
         ctx.textAlign = "center";
       }
       /* 頭頂右上角的狀態小圖示徽章 */
@@ -4028,13 +5357,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         const [hx, hy] = toScreen(c.x, c.y, visualZ(c) + 96);
         const bob = Math.sin(t * 2 + c.blinkOff) * 1.6;
         const bx = hx + 27 * Math.max(scaleK, 0.6), by = hy + bob;
+        const lk = labelScale();
         ctx.save();
         ctx.shadowColor = "rgba(5,25,22,0.35)"; ctx.shadowBlur = 6; ctx.shadowOffsetY = 2;
-        ellipse(bx, by, 12, 12, "#ffffff");
+        ellipse(bx, by, 12 * lk, 12 * lk, "#ffffff");
         ctx.shadowColor = "transparent";
         ctx.strokeStyle = st.color; ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.arc(bx, by, 11, 0, Math.PI * 2); ctx.stroke();
-        ctx.font = "12.5px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
+        ctx.beginPath(); ctx.arc(bx, by, 11 * lk, 0, Math.PI * 2); ctx.stroke();
+        ctx.font = (12.5 * lk) + "px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText(st.icon, bx, by + 0.5);
         ctx.restore();
@@ -4072,10 +5402,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         const b = c.bubble;
         if (!b || now > b.until) return;
         const [hx, hy] = toScreen(c.x, c.y, visualZ(c) + 104);
-        ctx.font = "500 14.5px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
-        const lines = wrapText(b.text, 168);
+        const lk = labelScale();
+        ctx.font = "500 " + (14.5 * lk) + "px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
+        const lines = wrapText(b.text, 168 * lk);
         const textW = Math.max(...lines.map(l => ctx.measureText(l).width));
-        const bw = textW + 24, bh = lines.length * 20 + 15;
+        const bw = textW + 24 * lk, bh = lines.length * 20 * lk + 15 * lk;
         // 彈出動畫（easeOutBack）
         const age = clamp((now - b.shownAt) / 220, 0, 1);
         const pop = 1 + 2.2 * Math.pow(age - 1, 3) + 1.2 * Math.pow(age - 1, 2);
@@ -4095,7 +5426,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         ctx.moveTo(tailX - 7, by + bh - 1); ctx.lineTo(tailX + 7, by + bh - 1); ctx.lineTo(hx, by + bh + 10);
         ctx.closePath(); ctx.fill();
         ctx.fillStyle = "#1d3330"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        lines.forEach((l, i) => ctx.fillText(l, bx + bw / 2, by + 17 + i * 20));
+        lines.forEach((l, i) => ctx.fillText(l, bx + bw / 2, by + (17 + i * 20) * lk));
         ctx.restore();
       }
 
@@ -4283,6 +5614,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         const dt = clamp((ts - lastTs) / 1000, 0, 0.05);
         lastTs = ts;
         const t = ts / 1000;
+        // 澆水倒數看門狗：畫面可見（rAF 在跑）時保證 HUD 每秒依時間戳重算，
+        // 即使 setTimeout 鏈因視窗遷移／節流斷掉，倒數也不會凍結
+        if (unlocked && ts - treeLastHudAt > 1000) treeRenderHud();
 
         for (const c of characters) updatePending(c, ts);
         for (const c of characters) updateChar(c, dt, t);
@@ -4360,9 +5694,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         canvas.width = Math.round(viewW * dpr);
         canvas.height = Math.round(viewH * dpr);
         // 世界範圍：x 約 -350..350，y 約 -190..360
-        scaleK = Math.min(viewW / 716, viewH / 566);
-        originX = viewW / 2;
-        originY = viewH / 2 - 82 * scaleK;
+        baseScale = Math.min(viewW / 716, viewH / 566);
+        baseOriginX = viewW / 2;
+        baseOriginY = viewH / 2 - 82 * baseScale;
+        clampPan();
+        applyView(); // 套上記住的縮放／平移
       }
       new ResizeObserver(resize).observe(stageCard);
       resize();
@@ -4464,16 +5800,27 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         const miniBar = miniEl("pip-mini-bar", pipMiniBarEl);
         const miniPreview = miniEl("pip-mini-preview", pipMiniPreviewEl);
         if (miniTitle) miniTitle.textContent = "💬 " + baseTitle;
+        // 妖獸口渴提醒：有未讀訊息時訊息優先（紅色數字徽章＋訊息預覽），
+        // 無未讀才顯示 💧 藍色徽章＋「妖獸口渴了」預覽
+        const thirstName = typeof treeThirsty === "function" ? treeThirsty() : null;
+        const showThirst = unreadCount === 0 && !!thirstName;
         if (miniBadge) {
-          miniBadge.hidden = unreadCount === 0;
-          miniBadge.textContent = unreadCount > 0 ? unreadLabel() : "";
+          miniBadge.hidden = unreadCount === 0 && !showThirst;
+          miniBadge.textContent = unreadCount > 0 ? unreadLabel() : showThirst ? "💧" : "";
+          miniBadge.classList.toggle("thirst", showThirst);
         }
-        if (miniBar) miniBar.classList.toggle("has-unread", unreadCount > 0);
-        const showPreview = unreadCount > 0 && !!lastUnreadPreview;
+        if (miniBar) {
+          miniBar.classList.toggle("has-unread", unreadCount > 0);
+          miniBar.classList.toggle("has-thirst", showThirst);
+        }
+        const previewText = unreadCount > 0 && lastUnreadPreview
+          ? lastUnreadPreview
+          : showThirst ? "💧 " + thirstName + " 口渴了，點開餵牠喝水" : "";
+        const showPreview = !!previewText;
         if (miniPreview) {
           miniPreview.hidden = !showPreview;
-          if (showPreview && miniPreview.textContent !== lastUnreadPreview) {
-            miniPreview.textContent = lastUnreadPreview; // textContent 渲染，防 XSS
+          if (showPreview && miniPreview.textContent !== previewText) {
+            miniPreview.textContent = previewText; // textContent 渲染，防 XSS
           }
         }
         // 預覽出現／消失時小列變高／變矮：收起狀態下順手調整視窗高度，
@@ -4625,6 +5972,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         } else {
           maybeClearUnreadFromMain();
           renderUnread();
+          // 回到前景：立即重算澆水倒數並確保生命樹計時器鏈活著（背景節流期間可能停擺）
+          if (typeof treeRestartLoops === "function") treeRestartLoops();
           // 回到前景：背景期間心跳／track 被節流可能已被踢掉，未連線立刻重連
           Net.maybeReconnectNow();
         }
@@ -4956,6 +6305,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         pipWindow.document.body.classList.add("pip-min");
         try { pipWindow.resizeTo(pipSizeBeforeMin.w, 90); } catch (e) { /* 縮不了就只收內容 */ }
         renderUnread();
+        treeRenderHud(); // 縮小當下立即重算澆水倒數／口渴狀態
       }
       function expandPip() {
         if (!pipWindow || !pipMinimized) return;
@@ -4971,6 +6321,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           pipLogEl.scrollTop = pipLogEl.scrollHeight;
         });
         clearUnread(); // 展開就是要看聊天，未讀歸零、停止閃爍
+        treeRestartLoops(); // 展開立即重算澆水倒數並確保計時器鏈活著
         chatInput.focus(); // 用參照：輸入框在舞台裡，移入浮動視窗後主文件找不到
       }
       pipMinBtn.addEventListener("click", minimizePip);
@@ -5005,6 +6356,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
         pipWindow = win;
         startOnlineWatch(); // 人數校正計時器改掛浮動視窗，主分頁背景節流不影響
+        treeRestartLoops(); // 生命樹輪詢／澆水倒數計時器一併改掛浮動視窗，倒數不凍結
         pipMinimized = !!startMinimized;
         pipSizeBeforeMin = startMinimized ? { w: PIP_DEFAULT_W, h: PIP_DEFAULT_H } : null;
         win.document.documentElement.lang = "zh-Hant";
@@ -5055,6 +6407,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
         pipWindow = null;
         startOnlineWatch(); // 人數校正計時器換回主視窗
+        treeRestartLoops(); // 生命樹計時器換回主視窗並立即重算倒數（舊鏈掛在已關視窗會斷）
         pipMinimized = false; pipSizeBeforeMin = null; // 關閉／老闆鍵收起／離開清除後，下次開是完整畫面
         renderUnread(); // 浮動視窗收起後，未讀改由主分頁標題／圖示提醒
         appEl.insertBefore(stageCol, sidebarEl);
@@ -5175,10 +6528,49 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         press = null;
       }
       canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
+      /* 縮放／平移手勢：小位移放開＝點擊（走路／澆水／書架）、拖動＝平移房間、
+         雙指捏合＝縮放；按住人物抓取優先，不與平移衝突。 */
+      let tapPress = null; // {id, kind: tree|shelf|floor|panonly, startX, startY, lastX, lastY, panning}
+      const activePointers = new Map();
+      let pinch = null; // {dist, zoom0, wx, wy} 捏合起始距離／倍率／中心世界點
+      function doTap(tp) {
+        hintEl.classList.add("gone");
+        if (tp.kind === "tree") { treeInteract(); return; }
+        if (tp.kind === "shelf") { treeDexShow(); return; }
+        if (tp.kind !== "floor") return;
+        const [gx, gy] = screenToGrid(tp.startX, tp.startY);
+        if (gx < -0.6 || gy < -0.6 || gx > GRID + 0.6 || gy > GRID + 0.6) return;
+        const tx = clamp(gx, 0.45, GRID - 0.45), ty = clamp(gy, 0.45, GRID - 0.45);
+        player.pending = null; // 手動點地板取消追人打鬧
+        walkTo(player, tx, ty);
+        destMarker = { x: tx, y: ty, at: performance.now() };
+      }
       canvas.addEventListener("pointerdown", (ev) => {
-        if (bossMode || press) return;
+        if (bossMode) return;
         const [px, py] = pointerPos(ev);
-        if (treeHit(px, py)) { treeInteract(); hintEl.classList.add("gone"); return; }
+        activePointers.set(ev.pointerId, { x: px, y: py });
+        try { canvas.setPointerCapture(ev.pointerId); } catch (e) { /* 忽略 */ }
+        if (activePointers.size === 2) { // 第二指落下：進入捏合，取消點擊／抓取
+          if (press) { if (press.dragging) endGrab(press.char); press = null; }
+          tapPress = null;
+          const pts = [...activePointers.values()];
+          const cx = (pts[0].x + pts[1].x) / 2, cy = (pts[0].y + pts[1].y) / 2;
+          pinch = {
+            dist: Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y)),
+            zoom0: zoomK,
+            wx: (cx - originX) / scaleK, wy: (cy - originY) / scaleK,
+          };
+          return;
+        }
+        if (activePointers.size > 2 || press || tapPress) return;
+        if (treeHit(px, py)) {
+          tapPress = { id: ev.pointerId, kind: "tree", startX: px, startY: py, lastX: px, lastY: py, panning: false };
+          return;
+        }
+        if (typeof treeShelfHit === "function" && treeShelfHit(px, py)) {
+          tapPress = { id: ev.pointerId, kind: "shelf", startX: px, startY: py, lastX: px, lastY: py, panning: false };
+          return;
+        }
         const c = charAt(px, py);
         if (c) {
           // 先記下按壓：短按放開 = 打招呼；移動超過門檻或按住不放 = 抓起來
@@ -5188,27 +6580,46 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             offX: c.x - gx, offY: c.y - gy, dragging: false,
           };
           press = p;
-          try { canvas.setPointerCapture(ev.pointerId); } catch (e) { /* 忽略 */ }
           delay(() => {
             if (press === p && !p.dragging) { p.dragging = true; startGrab(c); }
           }, 240);
           return;
         }
-        // 點地板走過去
-        const [gx, gy] = screenToGrid(px, py);
-        if (gx < -0.6 || gy < -0.6 || gx > GRID + 0.6 || gy > GRID + 0.6) return;
-        const tx = clamp(gx, 0.45, GRID - 0.45), ty = clamp(gy, 0.45, GRID - 0.45);
-        player.pending = null; // 手動點地板取消追人打鬧
-        walkTo(player, tx, ty);
-        destMarker = { x: tx, y: ty, at: performance.now() };
-        hintEl.classList.add("gone");
+        tapPress = { id: ev.pointerId, kind: "floor", startX: px, startY: py, lastX: px, lastY: py, panning: false };
       });
       canvas.addEventListener("pointermove", (ev) => {
         const [px, py] = pointerPos(ev);
+        if (activePointers.has(ev.pointerId)) activePointers.set(ev.pointerId, { x: px, y: py });
+        if (pinch && activePointers.size >= 2) {
+          const pts = [...activePointers.values()];
+          const dist = Math.max(10, Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y));
+          const cx = (pts[0].x + pts[1].x) / 2, cy = (pts[0].y + pts[1].y) / 2;
+          zoomK = clamp(pinch.zoom0 * dist / pinch.dist, 0.7, 2.5);
+          const ns = baseScale * zoomK;
+          panX = cx - pinch.wx * ns - baseOriginX;
+          panY = cy - pinch.wy * ns - baseOriginY;
+          clampPan(); applyView(); saveView();
+          return;
+        }
+        if (tapPress && ev.pointerId === tapPress.id) {
+          if (!tapPress.panning && Math.hypot(px - tapPress.startX, py - tapPress.startY) > 9) {
+            tapPress.panning = true; // 拖動＝平移房間，不觸發點擊
+            canvas.style.cursor = "grabbing";
+          }
+          if (tapPress.panning) {
+            panX += px - tapPress.lastX;
+            panY += py - tapPress.lastY;
+            clampPan(); applyView(); saveView();
+          }
+          tapPress.lastX = px; tapPress.lastY = py;
+          return;
+        }
         if (!press || ev.pointerId !== press.id) {
           // 滑鼠懸停在人物上時顯示可抓取游標
           if (ev.pointerType === "mouse" && !bossMode) {
-            canvas.style.cursor = treeHit(px, py) ? "pointer" : charAt(px, py) ? "grab" : "";
+            treeShelfHover = typeof treeShelfHit === "function" && treeShelfHit(px, py);
+            canvas.title = treeShelfHover ? "妖獸圖鑑（點書架開啟）" : "";
+            canvas.style.cursor = treeShelfHover || treeHit(px, py) ? "pointer" : charAt(px, py) ? "grab" : "";
           }
           return;
         }
@@ -5232,20 +6643,61 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           Net.sendDrag(c.isPlayer ? clientId : c.id, "move", c);
         }
       });
-      function releasePress(ev, cancelled) {
+      function releasePointer(ev, cancelled) {
+        activePointers.delete(ev.pointerId);
+        if (pinch) {
+          if (activePointers.size < 2) {
+            pinch = null;
+            // 剩下一指接續平移（不觸發點擊、不跳動）
+            const rem = [...activePointers.entries()][0];
+            if (rem) {
+              tapPress = { id: rem[0], kind: "panonly", startX: rem[1].x, startY: rem[1].y,
+                lastX: rem[1].x, lastY: rem[1].y, panning: true };
+            }
+          }
+          return;
+        }
+        if (tapPress && ev.pointerId === tapPress.id) {
+          const tp = tapPress;
+          tapPress = null;
+          canvas.style.cursor = "";
+          if (!cancelled && !tp.panning) doTap(tp);
+          return;
+        }
         if (!press || ev.pointerId !== press.id) return;
         const p = press;
         press = null;
         if (p.dragging) endGrab(p.char);
         else if (!cancelled) greetChar(p.char); // 短按：打招呼
       }
-      canvas.addEventListener("pointerup", (ev) => releasePress(ev, false));
-      canvas.addEventListener("pointercancel", (ev) => releasePress(ev, true));
+      canvas.addEventListener("pointerup", (ev) => releasePointer(ev, false));
+      canvas.addEventListener("pointercancel", (ev) => releasePointer(ev, true));
+      /* 滑鼠滾輪縮放（以游標為中心，阻止頁面捲動；PiP 內同樣有效） */
+      canvas.addEventListener("wheel", (ev) => {
+        if (bossMode) return;
+        ev.preventDefault();
+        const [px, py] = pointerPos(ev);
+        const dy = ev.deltaMode === 1 ? ev.deltaY * 33 : ev.deltaY;
+        zoomAt(px, py, Math.exp(-dy * 0.0016));
+        hintEl.classList.add("gone");
+      }, { passive: false });
+      /* 角落縮放按鈕（老花眼好點按） */
+      zoomLabelEl = document.getElementById("zoom-label");
+      document.getElementById("zoom-in-btn").addEventListener("click", () => zoomAt(viewW / 2, viewH / 2, 1.25));
+      document.getElementById("zoom-out-btn").addEventListener("click", () => zoomAt(viewW / 2, viewH / 2, 0.8));
+      document.getElementById("zoom-reset-btn").addEventListener("click", () => resetView());
+      applyView();
       const keyMap = {
         ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
         ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
       };
       function onKeyDown(ev) {
+        // 圖鑑開著時 Esc 先關圖鑑，不觸發老闆鍵
+        if (ev.code === "Escape" && typeof treeDexOpen !== "undefined" && treeDexOpen) {
+          ev.preventDefault();
+          treeDexHide();
+          return;
+        }
         // 老闆鍵：` 或 Esc 立刻切換（輸入框聚焦時也有效）
         if (ev.code === "Backquote" || ev.code === "Escape") {
           ev.preventDefault();
@@ -5702,9 +7154,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           localStorage.removeItem(PIP_THEME_KEY);
           localStorage.removeItem(PIP_SPLIT_KEY);
           localStorage.removeItem(NICKNAME_KEY);
+          localStorage.removeItem(VIEW_KEY); // 房間縮放／平移記憶一併清
         } catch (e) { /* 預覽環境擋 localStorage */ }
         pipTheme = "light";
         pipSplitRatio = PIP_SPLIT_DEFAULT;
+        resetView(false); // 縮放回 100%（不再寫回 localStorage）
         stageCol.style.removeProperty("--pip-log-h");
         applyPipTheme();
         renderPresence();
@@ -5759,7 +7213,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             addLog(null, "你走進了客廳，正在連上即時多人…一個人時房間就只有你，等待同事加入", "system");
             Net.join();
           }
-          addLog(null, "小提示：點地板走過去；按住自己或同事的人物可以抓起來亂放（丟沙發、茶几上也可以站）；下方可切換你的狀態；有同事在房間時 Z 巴頭、X 踹腳、C 丟大便（打鬧）；按「🪟 浮動視窗」可把聊天室浮在最上層；按鍵盤 ` 或 Esc 是老闆鍵，瞬間變試算表，再按一次切回；房間中央是大家共養的生命樹，掛機每 10 分鐘得 1 次澆水機會，點樹澆水、點果實敲打、點妖獸餵水", "system");
+          addLog(null, "小提示：點地板走過去；按住自己或同事的人物可以抓起來亂放（丟沙發、茶几上也可以站）；下方可切換你的狀態；有同事在房間時 Z 巴頭、X 踹腳、C 丟大便（打鬧）；按「🪟 浮動視窗」可把聊天室浮在最上層；按鍵盤 ` 或 Esc 是老闆鍵，瞬間變試算表，再按一次切回；房間中央是大家共養的生命樹，掛機每 10 分鐘得 1 次澆水機會（多分頁共用），點樹澆水、點果實敲打（一人也能敲開）、點妖獸餵水；妖獸 30 小時走完一生（幼年→成長期→成年→老年），白天每 2 小時消耗 1 心，口渴餵水恢復 1 心，睡醒恢復 2 心；點左邊書架可以看妖獸圖鑑（8 大種族共 40 種）；房間可用滾輪／雙指縮放、拖曳平移，左下角有縮放按鈕", "system");
         } else if (!gatePreviewOnly && !Net.connected && !Net.connecting) {
           addLog(null, "重新連上即時多人…", "system");
           Net.forceRejoin(); // 先拆舊 channel/client，避免重複訂閱
