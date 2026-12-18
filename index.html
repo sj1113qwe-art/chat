@@ -197,8 +197,75 @@
         background: var(--accent); color: var(--accent-ink);
         font-size: 14.5px; font-weight: 900;
       }
-      body.pip-body { padding: 10px; height: 100dvh; }
-      body.pip-body .stage-col { height: 100%; }
+      /* ---------- 浮動視窗深淺色（預設淺色，辦公室角落不突兀；主頁面不受影響） ---------- */
+      .hud-btns { display: flex; gap: 8px; align-items: center; }
+      #pip-theme-btn {
+        display: none; pointer-events: auto;
+        width: 38px; height: 38px; border-radius: 999px; border: none;
+        font-size: 17px; line-height: 1;
+        align-items: center; justify-content: center;
+        transition: transform 0.12s ease, filter 0.12s ease;
+      }
+      #pip-theme-btn:hover { filter: brightness(1.06); }
+      #pip-theme-btn:active { transform: scale(0.92); }
+      body.pip-body {
+        padding: 10px; height: 100dvh;
+        color-scheme: light;
+        --bg: #eef1f3;
+        --panel: #ffffff;
+        --panel-2: #f2f4f6;
+        --ink: #22303a;
+        --ink-soft: #63727e;
+        --line: #d8dfe5;
+        --accent: #2e7d74;
+        --accent-ink: #ffffff;
+        --amber: #c98a3d;
+        --bubble-own: #e0efec;
+        --shadow: 0 8px 24px rgba(31, 45, 55, 0.10);
+        background: var(--bg); color: var(--ink);
+      }
+      body.pip-body.pip-dark {
+        color-scheme: dark;
+        --bg: #081d1b;
+        --panel: #102c29;
+        --panel-2: #163631;
+        --ink: #e9f4f0;
+        --ink-soft: #9db8b0;
+        --line: #21463f;
+        --accent: #2ba892;
+        --accent-ink: #06231f;
+        --amber: #d99a4e;
+        --bubble-own: #1b4a41;
+        --shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+      }
+      body.pip-body .stage-col { height: 100%; gap: 10px; }
+      body.pip-body #pip-theme-btn {
+        display: inline-flex;
+        background: rgba(255, 255, 255, 0.9); color: #22303a;
+        border: 1px solid var(--line);
+        box-shadow: 0 4px 14px rgba(31, 45, 55, 0.12);
+      }
+      body.pip-body.pip-dark #pip-theme-btn {
+        background: rgba(8, 32, 29, 0.62); color: #eaf5f1;
+        border-color: rgba(255, 255, 255, 0.16);
+        box-shadow: 0 6px 18px rgba(5, 25, 22, 0.35);
+      }
+      /* 淺色：舞台外框、提示膠囊、老闆鍵都改白底深字 */
+      body.pip-body:not(.pip-dark) .stage-card {
+        background: radial-gradient(120% 90% at 50% 18%, #fbfcfd 0%, #eef2f4 60%, #e2e9ed 100%);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+      }
+      body.pip-body:not(.pip-dark) .pill {
+        background: rgba(255, 255, 255, 0.88); color: var(--ink);
+        border-color: var(--line);
+      }
+      body.pip-body:not(.pip-dark) #boss-btn {
+        background: rgba(255, 255, 255, 0.88); color: var(--ink-soft);
+        border-color: var(--line);
+      }
+      body.pip-body:not(.pip-dark) #pip-btn { box-shadow: 0 4px 14px rgba(31, 45, 55, 0.16); }
+      body.pip-body .composer { border-radius: 14px; }
       #toast {
         position: fixed; left: 50%; bottom: calc(22px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
         transform: translate(-50%, 16px); z-index: 10000;
@@ -486,7 +553,10 @@
             <span class="pill"><span class="dot"></span><span id="online-count">在線 4 人</span></span>
             <span class="hud-right">
               <span class="pill hint" id="hint">點地板走過去 · 按 ` 老闆鍵切工作表</span>
-              <button id="pip-btn" title="把聊天室開成浮在最上層的小視窗（Chrome / Edge）">🪟 浮動視窗</button>
+              <span class="hud-btns">
+                <button id="pip-theme-btn" title="切換深色" aria-label="切換浮動視窗深色">🌙</button>
+                <button id="pip-btn" title="把聊天室開成浮在最上層的小視窗（Chrome / Edge）">🪟 浮動視窗</button>
+              </span>
             </span>
           </div>
           <button id="boss-btn" title="老闆鍵：切換成試算表畫面（鍵盤按 ` 或 Esc，再按一次切回）" aria-label="老闆鍵，切換成試算表畫面">📊 老闆鍵 `</button>
@@ -729,6 +799,12 @@
 
       /* 浮動視窗（Document PiP）狀態；計時器走目前可見的視窗，避免切分頁被節流 */
       let pipWindow = null;
+      /* 浮動視窗深淺色：預設淺色，記住上次選擇（主頁面維持原樣） */
+      const PIP_THEME_KEY = "office-chatroom-pip-theme";
+      let pipTheme = "light";
+      try {
+        if (localStorage.getItem(PIP_THEME_KEY) === "dark") pipTheme = "dark";
+      } catch (e) { /* 預覽環境擋 localStorage 時用預設淺色 */ }
       const delay = (fn, ms) => (pipWindow || window).setTimeout(fn, ms);
 
       /* ---------- 基本常數與工具 ---------- */
@@ -903,15 +979,21 @@
       })();
 
       function drawBackdrop(t) {
+        // 浮動視窗淺色模式：房間外圍改淺底，房間本體維持夜晚客廳
+        const lightPip = pipWindow && pipTheme === "light";
         const g = ctx.createRadialGradient(viewW / 2, viewH * 0.34, 60, viewW / 2, viewH * 0.5, Math.max(viewW, viewH) * 0.75);
-        g.addColorStop(0, "#20574f"); g.addColorStop(0.55, "#143f3a"); g.addColorStop(1, "#0a2926");
+        if (lightPip) {
+          g.addColorStop(0, "#fbfcfd"); g.addColorStop(0.55, "#eef2f4"); g.addColorStop(1, "#dde6eb");
+        } else {
+          g.addColorStop(0, "#20574f"); g.addColorStop(0.55, "#143f3a"); g.addColorStop(1, "#0a2926");
+        }
         ctx.fillStyle = g; ctx.fillRect(0, 0, viewW, viewH);
         // 漂浮的微塵光點
         for (const [fx, fy, ph] of dust) {
           const x = fx * viewW + Math.sin(t * 0.3 + ph * 9) * 12;
           const y = fy * viewH + Math.cos(t * 0.22 + ph * 7) * 9;
           ctx.globalAlpha = 0.1 + 0.12 * (0.5 + 0.5 * Math.sin(t * 0.8 + ph * 12));
-          ellipse(x, y, 1.8, 1.8, "#ffe9bf");
+          ellipse(x, y, 1.8, 1.8, lightPip ? "#b9c9d1" : "#ffe9bf");
         }
         ctx.globalAlpha = 1;
       }
@@ -2271,7 +2353,22 @@
       const stageCol = document.querySelector(".stage-col");
       const sidebarEl = document.querySelector(".sidebar");
       const pipBtn = document.getElementById("pip-btn");
+      const pipThemeBtn = document.getElementById("pip-theme-btn");
       const bossBtn = document.getElementById("boss-btn");
+      /* 浮動視窗深淺色切換：按鈕只在浮動視窗內顯示（CSS 控制），選擇存 localStorage */
+      function applyPipTheme() {
+        const dark = pipTheme === "dark";
+        if (pipWindow) pipWindow.document.body.classList.toggle("pip-dark", dark);
+        pipThemeBtn.textContent = dark ? "☀️" : "🌙";
+        pipThemeBtn.title = dark ? "切換淺色" : "切換深色";
+        pipThemeBtn.setAttribute("aria-label", dark ? "切換浮動視窗淺色" : "切換浮動視窗深色");
+      }
+      pipThemeBtn.addEventListener("click", () => {
+        pipTheme = pipTheme === "dark" ? "light" : "dark";
+        try { localStorage.setItem(PIP_THEME_KEY, pipTheme); } catch (e) { /* 存不了就只影響這次 */ }
+        applyPipTheme();
+      });
+      applyPipTheme();
       const toastEl = document.getElementById("toast");
       let toastTimer = 0;
       function showToast(text) {
@@ -2333,6 +2430,7 @@
         win.document.title = "2.5D 房間聊天室";
         copyStylesTo(win.document);
         win.document.body.className = "pip-body";
+        applyPipTheme(); // 沿用上次的深淺色選擇（預設淺色）
         // 原頁面留一個占位說明，聊天室本體移入浮動視窗
         appEl.insertBefore(pipPlaceholder, sidebarEl);
         win.document.body.appendChild(stageCol);
