@@ -1588,7 +1588,7 @@
           x: 5, y: 5, path: [], speed: 2.3, phase: Math.random() * 6,
           flip: 1, back: false, moving: false, bubble: null,
           blinkOff: Math.random() * 4, isPlayer: false,
-          status: "online", nextThink: 0, nextTalk: 0, greetCd: 0,
+          status: "online", nextTalk: 0, greetCd: 0,
           nextStatus: 0, statusReplyCd: 0,
           action: null, pending: null, actionCd: 0,
           hitAt: 0, fallAt: 0, fallDir: 1, stinkUntil: 0,
@@ -1946,6 +1946,12 @@
         dnd: ["勿擾中，晚點回你 🔕", "（勿擾模式，稍後回覆）"],
       };
       let replyPending = false;
+      // 原地轉向玩家（不移動）：打招呼／回話時用
+      function facePlayer(c) {
+        const screenDx = (player.x - c.x) - (player.y - c.y);
+        if (Math.abs(screenDx) > 0.08) c.flip = screenDx > 0 ? 1 : -1;
+        c.back = false;
+      }
       function npcReplyTo(text) {
         if (replyPending) return;
         // 優先找能聊天的人（在線 > 午休 > 忙碌）；全員開會／勿擾時才由其中一位回狀態訊息
@@ -1957,6 +1963,7 @@
           c.statusReplyCd = now + 25000;
           replyPending = true;
           delay(() => {
+            facePlayer(c);
             say(c, pick(statusReplyLines[c.status]));
             replyPending = false;
           }, rand(1600, 2600));
@@ -1970,7 +1977,7 @@
         let line = pick(rule ? rule[1] : genericReplies);
         if (c.status === "busy" && Math.random() < 0.55) line = pick(statusReplyLines.busy);
         else if (c.status === "lunch" && Math.random() < 0.4) line = pick(statusReplyLines.lunch);
-        delay(() => { say(c, "…", { silent: true }); }, rand(500, 900));
+        delay(() => { facePlayer(c); say(c, "…", { silent: true }); }, rand(500, 900));
         delay(() => {
           say(c, line);
           if (line.includes("❤️")) spawnParticles(c, ["❤️", "💛"], 5);
@@ -2054,24 +2061,8 @@
         }
         if (c.pending || (c.fallAt && now - c.fallAt < 1100)) return; // 追人回敬／跌倒中
         const away = c.status === "meeting" || c.status === "dnd";
-        if (!away && !c.path.length && now > c.nextThink) {
-          c.nextThink = now + rand(2600, 7000) * (c.status === "busy" ? 1.8 : 1);
-          if (Math.random() < 0.78) {
-            // 隨機走到一個空格（偶爾走向玩家附近）
-            if (Math.random() < 0.22) {
-              // 走到玩家身邊聊天，但保持一小段距離不重疊
-              const a = rand(0, Math.PI * 2), d = rand(1.35, 2.0);
-              walkTo(c, player.x + Math.cos(a) * d, player.y + Math.sin(a) * d);
-            } else {
-              for (let tries = 0; tries < 12; tries++) {
-                const tx = rand(0.6, GRID - 0.6), ty = rand(0.6, GRID - 0.6);
-                if (pointFree(tx, ty)) { walkTo(c, tx, ty); break; }
-              }
-            }
-          } else {
-            c.back = false; // 站著發呆時面向鏡頭
-          }
-        }
+        // 預設待在原地不亂走（只有呼吸／眨眼的待機動畫）；
+        // 移動只發生在被打鬧追打／回敬時，轉向只發生在打招呼／回話時。
         if (now > c.nextTalk) {
           c.nextTalk = now + rand(11000, 24000);
           // 開會／勿擾不閒聊，忙碌很少開口
@@ -2082,6 +2073,7 @@
         const d = Math.hypot(c.x - player.x, c.y - player.y);
         if (!away && c.status !== "busy" && d < 1.7 && now > c.greetCd && player.moving) {
           c.greetCd = now + 45000;
+          facePlayer(c);
           say(c, pick(greetLines));
           spawnParticles(c, ["✨", "💛"], 4);
         }
@@ -2916,7 +2908,6 @@
       addLog(null, "你走進了客廳，房間裡有三位電腦小人物陪你聊天", "system");
       addLog(null, "小提示：下方可切換你的狀態；Z 巴頭、X 踹腳、C 丟大便（打鬧）；按「🪟 浮動視窗」可把聊天室浮在最上層；按鍵盤 ` 或 Esc 是老闆鍵，瞬間變試算表，再按一次切回", "system");
       npcs.forEach((c, i) => {
-        c.nextThink = performance.now() + 5200 + i * 3400;
         c.nextTalk = performance.now() + 14000 + i * 9000;
         c.nextStatus = performance.now() + 50000 + i * 27000;
       });
