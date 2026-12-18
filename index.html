@@ -530,6 +530,17 @@
       }
       #gate-input:focus, #gate-name-input:focus { border-color: var(--accent); }
       #gate-input:disabled, #gate-btn:disabled { opacity: 0.55; cursor: default; }
+      /* 密語預設明碼，眼睛鈕切換遮罩；左右等寬內距讓置中文字不偏移 */
+      .gate-input-wrap { position: relative; }
+      #gate-input { width: 100%; padding: 0 52px; }
+      #gate-eye-btn {
+        position: absolute; right: 5px; top: 50%; transform: translateY(-50%);
+        width: 42px; height: 40px; border: none; border-radius: 10px;
+        background: transparent; font-size: 20px; line-height: 1; cursor: pointer;
+        display: flex; align-items: center; justify-content: center; padding: 0;
+      }
+      #gate-eye-btn:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+      #gate-eye-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
       #gate-btn {
         height: 48px; border: none; border-radius: 14px;
         background: var(--accent); color: var(--accent-ink);
@@ -702,7 +713,11 @@
         </div>
         <div class="gate-field">
           <label class="gate-lab" for="gate-input">通關密語</label>
-          <input id="gate-input" type="password" placeholder="輸入通關密語" autocomplete="off" aria-label="通關密語" />
+          <div class="gate-input-wrap">
+            <input id="gate-input" type="text" placeholder="輸入通關密語" autocomplete="off"
+                   autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="通關密語" />
+            <button id="gate-eye-btn" type="button" title="隱藏密語" aria-label="隱藏密語" aria-pressed="true">👁</button>
+          </div>
         </div>
         <button id="gate-btn" type="submit">進入</button>
         <p id="gate-error" role="alert"></p>
@@ -4227,7 +4242,21 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       const gateScreen = document.getElementById("gate-screen");
       const gateForm = document.getElementById("gate-form");
       const gateInput = document.getElementById("gate-input");
+      const gateEyeBtn = document.getElementById("gate-eye-btn");
       const gateBtn = document.getElementById("gate-btn");
+      // 密語預設明碼顯示，眼睛鈕切換遮罩／明碼；圖示與 aria-label 隨狀態同步
+      function setGateVisible(visible) {
+        gateInput.type = visible ? "text" : "password";
+        gateEyeBtn.textContent = visible ? "👁" : "🙈";
+        const label = visible ? "隱藏密語" : "顯示密語";
+        gateEyeBtn.title = label;
+        gateEyeBtn.setAttribute("aria-label", label);
+        gateEyeBtn.setAttribute("aria-pressed", String(visible));
+      }
+      gateEyeBtn.addEventListener("click", () => {
+        setGateVisible(gateInput.type !== "text");
+        gateInput.focus();
+      });
       const gateError = document.getElementById("gate-error");
       let roomStarted = false;
       let gateFailures = 0, gateRetryAt = 0;
@@ -4262,6 +4291,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           try { sessionStorage.setItem(GATE_KEY, GATE_HASH); } catch (e) { /* 存不了就只影響重新整理 */ }
         }
         gateInput.value = "";
+        setGateVisible(true); // 清空並重置回明碼預設
         gateError.textContent = "";
         gateScreen.classList.add("hidden");
         appEl.inert = false;
@@ -4272,6 +4302,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         unlocked = false;
         try { sessionStorage.removeItem(GATE_KEY); } catch (e) { /* 預覽環境擋 sessionStorage */ }
         gateInput.value = "";
+        setGateVisible(true); // 清空並重置回明碼預設
         gateError.textContent = gateCryptoAvailable
           ? "" : "此環境無法驗證密語，僅供預覽（不會連線）。";
         gateScreen.classList.remove("hidden");
