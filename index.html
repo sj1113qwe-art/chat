@@ -1112,10 +1112,19 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         };
       }
 
+      /* 連線狀態元素先抓住參照：舞台移入浮動視窗（PiP）後，online-pill／dot／count
+         與 pip-mini-dot 都在浮動視窗文件裡，主文件 getElementById 找不到（回 null），
+         之後 .style／.textContent 會丟錯並中斷後面的 renderUnread，害在線人數凍結；
+         參照本身在節點被收養後仍有效，一律用參照更新 */
+      const netBadgeEl = document.getElementById("net-badge");
+      const onlineDotEl = document.getElementById("online-dot");
+      const onlinePillEl = document.getElementById("online-pill");
+      const onlineCountEl = document.getElementById("online-count");
+      const pipMiniDotEl = document.getElementById("pip-mini-dot");
       function setNetStatus(state) {
-        const badge = document.getElementById("net-badge");
-        const dot = document.getElementById("online-dot");
-        const pill = document.getElementById("online-pill");
+        const badge = netBadgeEl;
+        const dot = onlineDotEl;
+        const pill = onlinePillEl;
         // 未連線時徽章與左上膠囊都可點一下手動重連（見下方 click 處理）
         const clickable = state === "offline";
         for (const el of [badge, pill]) {
@@ -1129,17 +1138,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (state === "online") {
           badge.textContent = "即時多人";
           badge.style.background = "#cdeeda"; badge.style.color = "#14663f";
-          dot.style.background = "#5fd68a";
+          if (dot) dot.style.background = "#5fd68a";
         } else if (state === "offline") {
           badge.textContent = "未連線";
           badge.style.background = ""; badge.style.color = "";
-          dot.style.background = "#e8a13a";
+          if (dot) dot.style.background = "#e8a13a";
         } else {
           badge.textContent = "連線中…";
-          dot.style.background = "#e8d44d";
+          if (dot) dot.style.background = "#e8d44d";
         }
-        // 浮動視窗最小化小列的連線狀態點，跟左上膠囊同色
-        const miniDot = document.getElementById("pip-mini-dot");
+        // 浮動視窗最小化小列的連線狀態點，跟左上膠囊同色（用參照，PiP 中也找得到）
+        const miniDot = pipMiniDotEl;
         if (miniDot) {
           miniDot.style.background = state === "online" ? "#5fd68a" : state === "offline" ? "#e8a13a" : "#e8d44d";
           miniDot.title = state === "online" ? "即時多人連線中" : state === "offline" ? "未連線" : "連線中…";
@@ -1355,6 +1364,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
                 { event: "INSERT", schema: "public", table: "messages" },
                 (payload) => onRemoteMessage(payload.new))
               .on("presence", { event: "sync" }, () => onPresenceSync())
+              // join／leave 另接一條：sync 在某些情況可能不觸發或晚到，
+              // 有人進出先排一次校正（見 schedulePresenceRefresh），人數不靠 sync 單點
+              .on("presence", { event: "join" }, () => schedulePresenceRefresh())
+              .on("presence", { event: "leave" }, () => schedulePresenceRefresh())
               .on("broadcast", { event: "move" }, ({ payload }) => onRemoteMove(payload))
               .on("broadcast", { event: "action" }, ({ payload }) => onRemoteAction(payload))
               .on("broadcast", { event: "drag" }, ({ payload }) => onRemoteDrag(payload))
@@ -1651,6 +1664,20 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         syncCharacters();
         renderUnread(); // 有人進出：主分頁／浮動視窗標題與收起小列的在線人數 (N) 即時更新
         maybeAdjustSpawnOverlap(); // 進房初期出生點與同事重疊時，自動挪到空位一次
+      }
+      /* Presence join／leave 校正：事件觸發當下 presenceState 可能還沒套用完
+         （join 在 syncDiff 中途先喊），延到下一個 tick 再重跑 onPresenceSync
+         讀最終狀態更新 remotes 與人數；同一批進出合併成一次，不重複 log。
+         計時器走目前可見的視窗（浮動視窗開著用它的，主分頁背景不被節流卡住） */
+      let presenceRefreshTimer = null, presenceRefreshWin = null;
+      function schedulePresenceRefresh() {
+        if (presenceRefreshTimer != null) return;
+        presenceRefreshWin = pipWindow || window;
+        presenceRefreshTimer = presenceRefreshWin.setTimeout(() => {
+          presenceRefreshTimer = null; presenceRefreshWin = null;
+          if (unlocked && Net.connected && Net.channel) onPresenceSync();
+          else renderUnread();
+        }, 0);
       }
 
       /* ---------- 狀態（在線／忙碌／開會中／午休／勿擾） ---------- */
@@ -3124,7 +3151,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
          不要求 Notification 權限、不搶 focus。狀態機：
          - 沒在看（主分頁隱藏／未聚焦，且浮動視窗也未聚焦，或老闆模式中）收到同事訊息 → 未讀 +1
          - 標題基底：在線（已解鎖且已連線）顯示「小聊聊 (N)」，N＝在線真人總數含自己
-           （Presence remotes＋1，有人進出由 presence sync 即時更新）；未解鎖／未連線
+           （Presence remotes＋1，有人進出由 presence sync／join／leave 即時更新，
+           另有每 3 秒定時校正補漏接）；未解鎖／未連線
            只顯示「小聊聊」，不顯示人數。收起小列的「💬 小聊聊」同步加 (N)
          - 主分頁標題：老闆模式維持 Excel 偽裝（未讀先累計，關閉後顯示 (未讀) 小聊聊 (N)）；
            隱藏且有未讀顯示 (未讀) 小聊聊 (N)、隱藏無未讀維持 Excel 偽裝不露人數；
@@ -3199,21 +3227,32 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (pipFlashTimer != null && pipFlashWin) pipFlashWin.clearInterval(pipFlashTimer);
         pipFlashTimer = null; pipFlashWin = null; pipFlashOn = false;
       }
+      /* 小列元素：浮動視窗開著時從它的文件重新 query（舞台節點被收養後
+         參照理論上仍有效，但以浮動視窗文件裡的節點為準，保證畫面真的更新），
+         沒開浮動視窗就用先抓住的參照 */
+      function miniEl(id, cached) {
+        return (pipWindow && pipWindow.document.getElementById(id)) || cached;
+      }
       function renderUnread() {
+        lastOnlineSig = onlineSig(); // 人數／連線狀態已反映在畫面，定時校正不用重繪
         const baseTitle = onlineTitle(); // 小聊聊 (N)；未解鎖／未連線只「小聊聊」
         // 浮動視窗最小化小列：標題同步 (N)，未讀徽章有未讀才顯示數字；
         // 有未讀時小列發光呼吸＋顯示最新訊息預覽，展開／清未讀後恢復原樣
-        if (pipMiniTitleEl) pipMiniTitleEl.textContent = "💬 " + baseTitle;
-        if (pipMiniBadgeEl) {
-          pipMiniBadgeEl.hidden = unreadCount === 0;
-          pipMiniBadgeEl.textContent = unreadCount > 0 ? unreadLabel() : "";
+        const miniTitle = miniEl("pip-mini-title", pipMiniTitleEl);
+        const miniBadge = miniEl("pip-mini-badge", pipMiniBadgeEl);
+        const miniBar = miniEl("pip-mini-bar", pipMiniBarEl);
+        const miniPreview = miniEl("pip-mini-preview", pipMiniPreviewEl);
+        if (miniTitle) miniTitle.textContent = "💬 " + baseTitle;
+        if (miniBadge) {
+          miniBadge.hidden = unreadCount === 0;
+          miniBadge.textContent = unreadCount > 0 ? unreadLabel() : "";
         }
-        if (pipMiniBarEl) pipMiniBarEl.classList.toggle("has-unread", unreadCount > 0);
+        if (miniBar) miniBar.classList.toggle("has-unread", unreadCount > 0);
         const showPreview = unreadCount > 0 && !!lastUnreadPreview;
-        if (pipMiniPreviewEl) {
-          pipMiniPreviewEl.hidden = !showPreview;
-          if (showPreview && pipMiniPreviewEl.textContent !== lastUnreadPreview) {
-            pipMiniPreviewEl.textContent = lastUnreadPreview; // textContent 渲染，防 XSS
+        if (miniPreview) {
+          miniPreview.hidden = !showPreview;
+          if (showPreview && miniPreview.textContent !== lastUnreadPreview) {
+            miniPreview.textContent = lastUnreadPreview; // textContent 渲染，防 XSS
           }
         }
         // 預覽出現／消失時小列變高／變矮：收起狀態下順手調整視窗高度，
@@ -3267,6 +3306,38 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           setFavicon(pipDoc, drawFavicon(false));
         }
       }
+      /* 在線人數定時校正：每 3 秒核對一次，補 sync／join／leave 漏接的情況。
+         - presenceState 人數與 remotes 對不上且有變化 → 重跑 onPresenceSync 補齊
+         - 人數／連線／解鎖狀態與上次渲染不同 → renderUnread 更新標題與小列
+         沒變化就什麼都不做，不干擾未讀閃爍計時器、也不每 3 秒重繪 favicon。
+         計時器掛在目前可見的視窗：浮動視窗開著用它的（主分頁切背景被節流
+         也不影響），關閉浮動視窗時換回主視窗（見 openPip／restoreFromPip） */
+      let lastOnlineSig = "";
+      let lastPresenceCount = -1;
+      let onlineWatchTimer = null, onlineWatchWin = null;
+      function onlineSig() {
+        return (unlocked ? 1 : 0) + "|" + (Net.connected ? 1 : 0) + "|" + remotes.size;
+      }
+      function checkOnlineCount() {
+        if (unlocked && Net.connected && Net.channel) {
+          try {
+            const n = Object.keys(Net.channel.presenceState()).length;
+            if (n !== lastPresenceCount) {
+              lastPresenceCount = n;
+              if (n !== remotes.size + 1) onPresenceSync(); // sync 漏接：補跑一次對齊
+            }
+          } catch (e) { /* channel 正在拆換，下一輪再核對 */ }
+        }
+        if (onlineSig() !== lastOnlineSig) renderUnread();
+      }
+      function startOnlineWatch() {
+        if (onlineWatchTimer != null && onlineWatchWin) {
+          try { onlineWatchWin.clearInterval(onlineWatchTimer); } catch (e) { /* 舊視窗已關 */ }
+        }
+        onlineWatchWin = pipWindow || window;
+        onlineWatchTimer = onlineWatchWin.setInterval(checkOnlineCount, 3000);
+      }
+      startOnlineWatch();
       function noteIncomingMessage(nickname, text) {
         if (isReadingChat()) return; // 正看著畫面（主頁或浮動視窗）不累計
         unreadCount++;
@@ -3277,18 +3348,22 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         renderUnread();
         // 收起成小列時：每則新訊息整條輕晃一下＋徽章彈跳；
         // 先移除 class 強制 reflow 再加回，連續多則每則都重啟動畫不卡住
-        if (pipWindow && pipMinimized && pipMiniBarEl) {
-          pipMiniBarEl.classList.remove("shake");
-          if (pipMiniBadgeEl) pipMiniBadgeEl.classList.remove("pop");
-          void pipMiniBarEl.offsetWidth;
-          pipMiniBarEl.classList.add("shake");
-          if (pipMiniBadgeEl) pipMiniBadgeEl.classList.add("pop");
+        const miniBar = miniEl("pip-mini-bar", pipMiniBarEl);
+        const miniBadge = miniEl("pip-mini-badge", pipMiniBadgeEl);
+        if (pipWindow && pipMinimized && miniBar) {
+          miniBar.classList.remove("shake");
+          if (miniBadge) miniBadge.classList.remove("pop");
+          void miniBar.offsetWidth;
+          miniBar.classList.add("shake");
+          if (miniBadge) miniBadge.classList.add("pop");
         }
       }
       function clearUnread() {
         lastUnreadPreview = ""; // 預覽消失、小列恢復原樣
-        if (pipMiniBarEl) pipMiniBarEl.classList.remove("shake");
-        if (pipMiniBadgeEl) pipMiniBadgeEl.classList.remove("pop");
+        const miniBar = miniEl("pip-mini-bar", pipMiniBarEl);
+        const miniBadge = miniEl("pip-mini-badge", pipMiniBadgeEl);
+        if (miniBar) miniBar.classList.remove("shake");
+        if (miniBadge) miniBadge.classList.remove("pop");
         if (!unreadCount && pipFlashTimer == null) { renderUnread(); return; }
         unreadCount = 0;
         stopPipFlash();
@@ -3674,8 +3749,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           pipLogEl.scrollTop = pipLogEl.scrollHeight;
         });
         clearUnread(); // 展開就是要看聊天，未讀歸零、停止閃爍
-        const input = document.getElementById("chat-input");
-        if (input) input.focus();
+        chatInput.focus(); // 用參照：輸入框在舞台裡，移入浮動視窗後主文件找不到
       }
       pipMinBtn.addEventListener("click", minimizePip);
       pipMiniBar.addEventListener("click", expandPip); // 展開鈕的點擊也會冒泡到這裡
@@ -3708,6 +3782,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           return;
         }
         pipWindow = win;
+        startOnlineWatch(); // 人數校正計時器改掛浮動視窗，主分頁背景節流不影響
         pipMinimized = !!startMinimized;
         pipSizeBeforeMin = startMinimized ? { w: PIP_DEFAULT_W, h: PIP_DEFAULT_H } : null;
         win.document.documentElement.lang = "zh-Hant";
@@ -3744,15 +3819,20 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           addLog(null, "聊天室已直接縮小成小列，有新訊息會晃動提醒；點「展開視窗」回到完整畫面", "system");
         } else {
           clearUnread(); // 開浮動視窗就是要看聊天，視為已讀（同時給 PiP 文件預設 favicon）
-          const input = document.getElementById("chat-input");
-          if (input) input.focus();
+          chatInput.focus(); // 用參照：輸入框已移入浮動視窗，主文件找不到
           addLog(null, "聊天室已開成浮動視窗，切換分頁也看得到；按 ` 老闆鍵可立刻隱藏", "system");
         }
       }
       function restoreFromPip() {
         if (!pipWindow) return;
         stopPipFlash();
+        // 掛在浮動視窗上的 join／leave 校正計時器隨視窗關閉會失效，先清掉免得卡住後續排程
+        if (presenceRefreshTimer != null && presenceRefreshWin) {
+          try { presenceRefreshWin.clearTimeout(presenceRefreshTimer); } catch (e) { /* 視窗已關 */ }
+          presenceRefreshTimer = null; presenceRefreshWin = null;
+        }
         pipWindow = null;
+        startOnlineWatch(); // 人數校正計時器換回主視窗
         pipMinimized = false; pipSizeBeforeMin = null; // 關閉／老闆鍵收起／離開清除後，下次開是完整畫面
         renderUnread(); // 浮動視窗收起後，未讀改由主分頁標題／圖示提醒
         appEl.insertBefore(stageCol, sidebarEl);
@@ -4217,7 +4297,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           span.querySelector(".slab").textContent = st.label;
           presenceEl.appendChild(span);
         }
-        document.getElementById("online-count").textContent = Net.connected
+        // 用參照不用 getElementById：膠囊在舞台裡，移入浮動視窗後主文件找不到，
+        // 丟錯會中斷 onPresenceSync 後面的 renderUnread，標題／小列人數就凍結
+        if (onlineCountEl) onlineCountEl.textContent = Net.connected
           ? "在線 " + (1 + remotes.size) + " 人"
           : Net.connecting ? "連線中…" : "未連線";
       }
