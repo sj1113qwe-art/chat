@@ -941,6 +941,47 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         trackTimer: 0,
         lastFailKey: "",
         lastFailAt: 0,
+        lastAttemptAt: 0,      // 上次 join 嘗試時間（看門狗退避用）
+        failStreak: 0,         // 連續失敗次數（成功歸零；退避 10→20→30 秒）
+        hasConnectedOnce: false,
+        needsReconnectLog: false, // 斷過線後重連成功時 log 一次「已重新連上」
+        watchdogTimer: 0,
+        trackInterval: 0,
+        reconnectDelayMs() {
+          return Math.min(10000 * Math.max(1, this.failStreak), 30000);
+        },
+        /* 自動重連看門狗 + Presence 定期 track（setInterval，不靠 rAF：
+           分頁切走／老闆鍵時 rAF 停擺，interval 至少回到前景會補跑）。
+           只在解鎖後 join() 時啟動，「離開並清除」時 stopLoops 停止。 */
+        startLoops() {
+          if (!this.watchdogTimer) {
+            this.watchdogTimer = setInterval(() => {
+              if (!unlocked || gatePreviewOnly || this.connected || this.connecting) return;
+              if (performance.now() - this.lastAttemptAt < this.reconnectDelayMs()) return;
+              this.forceRejoin();
+            }, 5000);
+          }
+          if (!this.trackInterval) {
+            this.trackInterval = setInterval(() => {
+              if (this.connected && performance.now() - this.lastTrackAt >= 5500) this.track();
+            }, 6000);
+          }
+        },
+        stopLoops() {
+          clearInterval(this.watchdogTimer);
+          clearInterval(this.trackInterval);
+          this.watchdogTimer = 0;
+          this.trackInterval = 0;
+        },
+        /* 回到前景／關老闆鍵時立刻處理：未連線就馬上重連（不等看門狗），
+           已連線就補一次 Presence track（背景期間可能被節流漏掉）。 */
+        maybeReconnectNow() {
+          if (!unlocked || gatePreviewOnly) return;
+          if (this.connected) { this.track(); return; }
+          if (!this.connecting || performance.now() - this.lastAttemptAt > 15000) {
+            this.forceRejoin();
+          }
+        },
         /* 連線失敗原因寫進聊天紀錄（同原因 30 秒內只寫一次，不洗版） */
         logFailOnce(key, msg) {
           const now = performance.now();
@@ -1057,8 +1098,16 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         join() {
           const joinGen = this.sessionGen;
           this.connecting = true;
+          this.lastAttemptAt = performance.now();
+          this.startLoops();
+          let failureCounted = false; // 同一次嘗試只計一次失敗（退避用）
+          const countFailure = () => {
+            if (!failureCounted) { failureCounted = true; this.failStreak++; }
+            this.needsReconnectLog = true;
+          };
           if (!window.supabase) {
             this.connecting = false;
+            countFailure();
             setNetStatus("offline");
             this.logFailOnce("no-lib", "即時連線元件載入失敗，目前未連線；房間只有你，點「未連線」徽章可重連，或重新整理頁面");
             return;
@@ -1066,6 +1115,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           try {
             this.client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
               auth: { persistSession: false },
+              realtime: {
+                // 心跳縮短到 15 秒，避免公司 proxy 把閒置 WebSocket 踢掉；
+                // socket 層重連快速退避（1→2→…→10 秒上限）
+                heartbeatIntervalMs: 15000,
+                reconnectAfterMs: (tries) => Math.min(1000 * tries, 10000),
+              },
             });
             this.channel = this.client.channel("office-chatroom", {
               config: { presence: { key: clientId }, broadcast: { self: false } },
@@ -1081,18 +1136,23 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
               .subscribe(async (status) => {
                 if (joinGen !== this.sessionGen) return; // 已離開並清除，忽略舊連線回呼
                 if (status === "SUBSCRIBED") {
-                  const wasConnected = this.connected;
                   this.lastFailKey = "";
+                  this.failStreak = 0;
                   this.connected = true;
                   this.connecting = false;
                   setNetStatus("online");
                   await this.channel.track(this.profilePayload());
                   this.lastTrackAt = performance.now();
-                  if (!wasConnected) {
+                  if (!this.hasConnectedOnce) {
                     addLog(null, "已連上即時多人，等待同事加入（把連結和密語私下分享給同事）", "system");
+                  } else if (this.needsReconnectLog) {
+                    addLog(null, "已重新連上即時多人", "system");
                   }
+                  this.hasConnectedOnce = true;
+                  this.needsReconnectLog = false;
                   this.loadHistory();
                 } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+                  countFailure();
                   const reason = status === "CHANNEL_ERROR" ? "連線通道錯誤（CHANNEL_ERROR）"
                     : status === "TIMED_OUT" ? "連線逾時（TIMED_OUT）"
                     : "連線被關閉（CLOSED）";
@@ -1107,6 +1167,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             setTimeout(() => {
               if (joinGen === this.sessionGen && !this.connected) {
                 this.connecting = false; setNetStatus("offline");
+                this.needsReconnectLog = true;
                 this.logFailOnce("slow", "還連不上即時多人（等待超過 9 秒），背景自動重試中；目前房間只有你，也可以點「未連線」徽章手動重連");
               }
             }, 9000);
@@ -1122,6 +1183,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
               });
             }
           } catch (e) {
+            this.connecting = false;
+            countFailure();
             setNetStatus("offline");
             this.logFailOnce("init", "即時連線啟動失敗，目前未連線；房間只有你，點「未連線」徽章可重連，或重新整理頁面");
           }
@@ -2669,8 +2732,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           lastMoveSent = ts; lastSentPos = moveState;
           Net.sendMove();
         }
-        // 定期把最新位置寫進 Presence，新進來的人才看得到正確位置
-        if (Net.connected && ts - Net.lastTrackAt > 6000) Net.track();
+        // 定期把最新位置寫進 Presence 改由 Net 的 setInterval（6 秒）負責，
+        // 不靠 rAF（分頁切走時 rAF 停擺），新進來的人才看得到正確位置
         // 被真人拎著但對方沒動靜（斷線等）：逾時自動放下
         if (player.draggedByRemote && ts - lastDragMoveAt > 3500) {
           draggerId = null;
@@ -2749,11 +2812,17 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         keys.clear();
         if (on && typeof cancelPress === "function") cancelPress(); // 拖到一半切老闆鍵：先把人放下
         if (on && document.activeElement) document.activeElement.blur();
+        if (!on) Net.maybeReconnectNow(); // 切回聊天室：若已斷線立刻重連，已連線補 track
       }
       /* 分頁隱藏時標題偽裝成試算表檔名（含密語畫面）；回到可見且不在老闆模式時恢復 */
       document.addEventListener("visibilitychange", () => {
-        if (document.hidden) document.title = BOSS_TITLE;
-        else if (!bossMode) document.title = chatTitle;
+        if (document.hidden) {
+          document.title = BOSS_TITLE;
+        } else {
+          if (!bossMode) document.title = chatTitle;
+          // 回到前景：背景期間心跳／track 被節流可能已被踢掉，未連線立刻重連
+          Net.maybeReconnectNow();
+        }
       });
       /* 老闆鍵切換：浮動視窗開著時先收起小視窗、主頁切試算表；
          再按一次切回聊天室，並嘗試把浮動視窗開回來。 */
@@ -3620,6 +3689,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         Net.channel = null;
         Net.client = null;
         clearTimeout(Net.trackTimer);
+        Net.stopLoops(); // 停止自動重連看門狗與定期 track，回到密語畫面後不再連線
+        Net.failStreak = 0;
+        Net.hasConnectedOnce = false;
+        Net.needsReconnectLog = false;
+        Net.lastAttemptAt = 0;
         Net.seenMsgIds.clear();
         Net.pendingLive.length = 0;
         Net.historyReady = false;
@@ -3690,7 +3764,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           addLog(null, "小提示：點地板走過去；按住自己或同事的人物可以抓起來亂放（丟沙發、茶几上也可以站）；下方可切換你的狀態；有同事在房間時 Z 巴頭、X 踹腳、C 丟大便（打鬧）；按「🪟 浮動視窗」可把聊天室浮在最上層；按鍵盤 ` 或 Esc 是老闆鍵，瞬間變試算表，再按一次切回", "system");
         } else if (!gatePreviewOnly && !Net.connected && !Net.connecting) {
           addLog(null, "重新連上即時多人…", "system");
-          Net.join();
+          Net.forceRejoin(); // 先拆舊 channel/client，避免重複訂閱
         }
       }
       function unlockRoom(storeToken) {
