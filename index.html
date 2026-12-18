@@ -878,6 +878,83 @@
         #chat-log { padding: 4px 14px 12px; }
         #send-btn { padding: 0 18px; }
       }
+      /* ---------- 單人小窩（?solo=1）：拿掉聊天／狀態／打鬧／在線名單，
+         改顯示澆水・圖鑑・移動到客廳；PiP 內 body 也帶 solo-mode，規則同樣生效 ---------- */
+      .solo-row { display: none; }
+      body.solo-mode .solo-row { display: flex; gap: 8px; align-items: stretch; }
+      body.solo-mode .status-row,
+      body.solo-mode .action-row,
+      body.solo-mode .input-row,
+      body.solo-mode .presence,
+      body.solo-mode #leave-clear-btn,
+      body.solo-mode .solo-entry-row { display: none; }
+      .solo-btn {
+        flex: 1 1 0; min-width: 0; min-height: 46px; padding: 6px 8px;
+        border-radius: 13px; border: 1.5px solid var(--line);
+        background: var(--panel-2); color: var(--ink);
+        font-size: 14.5px; font-weight: 900; white-space: nowrap;
+        display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+        transition: transform 0.1s ease, border-color 0.12s ease, filter 0.12s ease;
+      }
+      .solo-btn:hover { border-color: var(--amber); }
+      .solo-btn:active { transform: scale(0.95); }
+      .solo-btn.primary {
+        flex: 1.35 1 0; background: var(--accent); color: var(--accent-ink);
+        border-color: transparent; font-size: 15px;
+        box-shadow: 0 6px 16px rgba(5, 25, 22, 0.22);
+      }
+      .solo-btn.primary:hover { filter: brightness(1.07); border-color: transparent; }
+      #solo-mute-btn {
+        width: 46px; flex: none; border-radius: 13px;
+        border: 1.5px solid var(--line); background: var(--panel-2);
+        font-size: 17px; line-height: 1;
+      }
+      body.pip-body.solo-mode .solo-btn { min-height: 42px; font-size: 13.5px; padding: 5px 3px; gap: 4px; }
+      body.pip-body.solo-mode .solo-btn.primary { font-size: 14px; }
+      body.pip-body.solo-mode #solo-mute-btn { width: 42px; }
+      @media (max-width: 860px) {
+        .solo-btn { font-size: 13.5px; gap: 4px; padding: 6px 4px; }
+        .solo-btn.primary { font-size: 14px; }
+      }
+      /* 多人版低調的單人入口（通關畫面＋造型選單） */
+      #gate-solo-btn {
+        border: none; background: transparent; color: var(--ink-soft);
+        font-size: 13.5px; font-weight: 700; padding: 2px 4px;
+        text-decoration: underline; text-underline-offset: 3px;
+      }
+      #gate-solo-btn:hover, #gate-solo-btn:focus-visible { color: var(--ink); }
+      .to-solo-btn {
+        min-height: 38px; padding: 6px 14px; border-radius: 999px;
+        border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+        font-size: 13.5px; font-weight: 800; white-space: nowrap;
+      }
+      .to-solo-btn:hover { border-color: var(--amber); }
+      .to-solo-btn:active { transform: scale(0.95); }
+      .solo-entry-note { font-size: 12.5px; color: var(--ink-soft); line-height: 1.45; }
+      /* 移動到客廳確認（頁面內對話框，不用 confirm） */
+      #solo-confirm {
+        position: fixed; inset: 0; z-index: 9500;
+        display: flex; align-items: center; justify-content: center;
+        background: rgba(6, 24, 22, 0.55); backdrop-filter: blur(3px); padding: 20px;
+      }
+      #solo-confirm[hidden] { display: none; }
+      .solo-confirm-panel {
+        width: min(92vw, 340px); background: var(--panel); color: var(--ink);
+        border: 1px solid var(--line); border-radius: 20px;
+        padding: 26px 24px 22px; box-shadow: var(--shadow); text-align: center;
+      }
+      .solo-confirm-panel .big { font-size: 38px; line-height: 1.1; }
+      .solo-confirm-panel h2 { margin: 8px 0 6px; font-size: 19px; font-weight: 900; }
+      .solo-confirm-panel p { margin: 0 0 18px; font-size: 14.5px; line-height: 1.65; color: var(--ink-soft); }
+      .solo-confirm-btns { display: flex; gap: 9px; }
+      .solo-confirm-btns button {
+        flex: 1; min-height: 46px; border-radius: 13px; font-size: 14.5px; font-weight: 900;
+      }
+      #solo-confirm-cancel {
+        border: 1.5px solid var(--line); background: var(--panel-2); color: var(--ink);
+      }
+      #solo-confirm-go { border: none; background: var(--accent); color: var(--accent-ink); }
+      .solo-confirm-btns button:active { transform: scale(0.95); }
       @media (prefers-reduced-motion: reduce) {
         .msg { animation: none; }
         #chat-log, #pip-log { scroll-behavior: auto; }
@@ -909,6 +986,7 @@
         </div>
         <button id="gate-btn" type="submit">進入</button>
         <p id="gate-error" role="alert"></p>
+        <button id="gate-solo-btn" type="button" title="不用通關密語，自己一個人養生命樹">🏠 先去單人小窩玩生命樹（不用密語）</button>
       </form>
     </div>
     <div class="app">
@@ -973,6 +1051,23 @@
         </div>
 
         <div class="composer">
+          <div class="solo-row" aria-label="單人小窩操作">
+            <button class="solo-btn" id="solo-water-btn" type="button" title="點房間中央的生命樹也可以">💧 澆水</button>
+            <button class="solo-btn" id="solo-dex-btn" type="button" title="點左邊書架也可以開啟">📖 圖鑑</button>
+            <button class="solo-btn primary" id="solo-move-btn" type="button" title="去多人客廳（需要通關密語，會看到其他人）">🚪 移動到客廳</button>
+            <button id="solo-mute-btn" type="button" title="音效開關" aria-label="音效開關">🔊</button>
+          </div>
+          <div id="solo-confirm" hidden>
+            <div class="solo-confirm-panel" role="dialog" aria-modal="true" aria-labelledby="solo-confirm-title">
+              <div class="big" aria-hidden="true">🚪</div>
+              <h2 id="solo-confirm-title">移動到客廳？</h2>
+              <p>要去多人客廳嗎？那邊需要通關密語，會看到其他人。<br>你的小窩進度會留著，隨時可以回來。</p>
+              <div class="solo-confirm-btns">
+                <button id="solo-confirm-cancel" type="button">先留在小窩</button>
+                <button id="solo-confirm-go" type="button">去客廳</button>
+              </div>
+            </div>
+          </div>
           <div class="status-row">
             <span class="lab">我的狀態</span>
             <div class="status-btns" id="status-btns" role="group" aria-label="選擇我的狀態"></div>
@@ -1031,6 +1126,11 @@
           <div class="row">
             <span class="lab">膚色</span>
             <div class="swatches" id="skin-swatches"></div>
+          </div>
+          <div class="row solo-entry-row">
+            <span class="lab">單人版</span>
+            <button class="to-solo-btn" id="customize-solo-btn" type="button" title="不用密語，自己一個人養生命樹">🏠 回單人小窩</button>
+            <span class="solo-entry-note">不用密語，自己養生命樹</span>
           </div>
         </section>
 
@@ -1197,12 +1297,26 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
          ===================================================================== */
       const SUPABASE_URL = "https://uqqkmgrmylwvvtmvyysg.supabase.co";
       const SUPABASE_KEY = "sb_publishable_86tMogU7Mp1l7V-tQBHDiQ_r09fBgEc";
+      /* 單人小窩（?solo=1）：給不想進聊天室的人自己玩生命樹。
+         不用通關密語、不連 Supabase、不載聊天歷史、沒有其他人；
+         樹／妖獸／圖鑑／澆水機會全存本機 localStorage（solo- 前綴，
+         與多人版互不干擾），關掉分頁再回來進度還在。 */
+      const SOLO = (() => {
+        try {
+          const v = new URLSearchParams(location.search).get("solo");
+          return v === "1" || v === "";
+        } catch (e) { return false; }
+      })();
+      if (SOLO) {
+        document.title = "小聊聊・單人小窩";
+        document.body.classList.add("solo-mode");
+      }
       const clientId = (window.crypto && crypto.randomUUID)
         ? crypto.randomUUID()
         : "c" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
       let baseName = "小明";          // 使用者輸入的暱稱（重複時顯示名自動加尾碼）
       let nameSince = Date.now();     // 目前暱稱的使用起始時間（決定誰保留原名）
-      const NICKNAME_KEY = "office-chatroom-nickname"; // 暱稱只存本機，下次通關畫面預填（不外送）
+      const NICKNAME_KEY = SOLO ? "solo-nickname" : "office-chatroom-nickname"; // 暱稱只存本機，下次預填（不外送；單人版獨立 key）
 
       /* ---------- 資安／隱密性：輸入清理與接收端驗證 ----------
          所有來自其他用戶端的資料（訊息、Presence、Broadcast）都先驗證再顯示：
@@ -1255,6 +1369,19 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       const onlineCountEl = document.getElementById("online-count");
       const pipMiniDotEl = document.getElementById("pip-mini-dot");
       function setNetStatus(state) {
+        if (SOLO) { // 單人小窩不連線：徽章／膠囊只標示單人模式，不顯示在線人數
+          if (netBadgeEl) {
+            netBadgeEl.textContent = "單人模式";
+            netBadgeEl.style.background = "#cdeeda"; netBadgeEl.style.color = "#14663f";
+            netBadgeEl.title = ""; netBadgeEl.style.cursor = ""; netBadgeEl.style.pointerEvents = "";
+          }
+          if (onlineDotEl) onlineDotEl.style.background = "#5fd68a";
+          if (onlinePillEl) { onlinePillEl.title = "單人小窩：只有你自己，不用密語、不用連線"; }
+          if (pipMiniDotEl) { pipMiniDotEl.style.background = "#5fd68a"; pipMiniDotEl.title = "單人小窩"; }
+          if (typeof renderPresence === "function") renderPresence();
+          if (typeof renderUnread === "function") renderUnread();
+          return;
+        }
         const badge = netBadgeEl;
         const dot = onlineDotEl;
         const pill = onlinePillEl;
@@ -1342,7 +1469,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         /* 回到前景／關老闆鍵時立刻處理：未連線就馬上重連（不等看門狗），
            已連線就補一次 Presence track（背景期間可能被節流漏掉）。 */
         maybeReconnectNow() {
-          if (!unlocked || gatePreviewOnly) return;
+          if (SOLO || !unlocked || gatePreviewOnly) return;
           if (this.connected) { this.track(); return; }
           if (!this.connecting || performance.now() - this.lastAttemptAt > 15000) {
             this.forceRejoin();
@@ -1358,6 +1485,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         },
         /* 強制重連：先拆掉舊 channel/client 避免重複訂閱與 Presence 殘留，再重新 join */
         forceRejoin() {
+          if (SOLO) return;
           const channel = this.channel, client = this.client;
           this.sessionGen++; // 作廢舊連線的回呼與在途結果
           this.connected = false;
@@ -1415,7 +1543,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           });
         },
         async sendMessage(text) {
-          if (!this.connected || !this.client) return;
+          if (SOLO || !this.connected || !this.client) return;
           const gen = this.sessionGen;
           const ownToken = registerOwnMessage(player.name, text); // 未讀計數排除自己送出的
           try {
@@ -1435,7 +1563,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           }
         },
         async loadHistory() {
-          if (!this.client) return;
+          if (SOLO || !this.client) return;
           const gen = this.sessionGen;
           try {
             const { data, error } = await this.client
@@ -1464,6 +1592,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           for (const row of pending) onRemoteMessage(row);
         },
         join() {
+          if (SOLO) return; // 單人小窩永遠不連 Supabase
           const joinGen = this.sessionGen;
           this.connecting = true;
           this.lastAttemptAt = performance.now();
@@ -1832,6 +1961,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       let pipSizeBeforeMin = null; // 收起前的視窗尺寸 { w, h }，展開時還原
       let unlocked = false;        // 通關密語解鎖前：不連線、不載歷史、房間不可見
       let gatePreviewOnly = false; // crypto.subtle 不可用時的預覽（不連 Supabase，房間只有自己）
+      let soloConfirmOpen = false; // 「移動到客廳」確認框開著時 Esc 先關框，不觸發老闆鍵
       /* 浮動視窗深淺色：預設淺色，記住上次選擇（主頁面維持原樣） */
       const PIP_THEME_KEY = "office-chatroom-pip-theme";
       let pipTheme = "light";
@@ -2675,7 +2805,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
          ===================================================================== */
       /* TREE_PURE_START */
       const TREE_X = 5.3, TREE_Y = 5.3; // 房間中央（地毯前方空位，避開茶几／沙發動線）
-      const TREE_THRESHOLDS = [10, 20, 30, 40, 50];
+      const TREE_THRESHOLDS = SOLO ? [5, 10, 15, 20, 25] : [10, 20, 30, 40, 50]; // 單人節奏調快（門檻不顯示）
       /* 妖獸圖鑑：8 大種族（species 0~7）× 5 等級（tier 1~5）= 40 種。
          每族有完全不同的身體型態與移動方式（見 treeDrawPet 的八族繪製函式）：
          獸族四足陸行、羽族懸浮飛行、水族水泡游動、靈植族漂浮、
@@ -2948,8 +3078,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             kind: "system",
             text: opts.memorial
               ? (natural
-                ? "🍂 在大家不在的時候，" + name + " 走完了一生，化作光點回到生命樹，謝謝大家的照顧…房間中央冒出一顆新的生命樹種子 🌱"
-                : "✨ 在大家不在的時候，" + name + " 化作光點離開了，謝謝大家的照顧…房間中央冒出一顆新的生命樹種子 🌱")
+                ? "🍂 在" + (SOLO ? "你" : "大家") + "不在的時候，" + name + " 走完了一生，化作光點回到生命樹，謝謝" + (SOLO ? "你" : "大家") + "的照顧…房間中央冒出一顆新的生命樹種子 🌱"
+                : "✨ 在" + (SOLO ? "你" : "大家") + "不在的時候，" + name + " 化作光點離開了，謝謝" + (SOLO ? "你" : "大家") + "的照顧…房間中央冒出一顆新的生命樹種子 🌱")
               : natural
                 ? "🍂 " + name + " 走完了一生，化作光點回到生命樹…房間中央冒出一顆新的生命樹種子 🌱"
                 : "✨ " + name + " 體力耗盡，化作光點離開了…房間中央冒出一顆新的生命樹種子 🌱",
@@ -2989,8 +3119,48 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       }
       /* 樂觀鎖寫入核心：讀 → 結算 → mutator 改 clone → eq updated_at 寫；
          衝突（0 列）重讀重試最多 3 次。mutator 回 {changed, events, anim, reason} */
+      /* 單人版生命樹狀態存本機（solo- 前綴，與多人版 Supabase 完全分開） */
+      const SOLO_TREE_KEY = "solo-tree-state";
+      function soloTreeLoadRaw() {
+        try { return JSON.parse(localStorage.getItem(SOLO_TREE_KEY) || "null"); }
+        catch (e) { return null; } // 預覽環境擋 localStorage：只存記憶體鏡像
+      }
+      function soloTreeSave(state) {
+        try { localStorage.setItem(SOLO_TREE_KEY, JSON.stringify(state)); }
+        catch (e) { /* 存不了就只影響重整保留 */ }
+      }
       async function treeMutateCore(client, mutator, opts) {
         opts = opts || {};
+        if (SOLO) { // 本機版寫入核心：讀 localStorage → 結算 → mutator → 存回，不連伺服器
+          const raw = soloTreeLoadRaw();
+          let valid = treeValidState(raw);
+          let forceInit = false;
+          if (!valid) { // 第一次玩／資料損壞：種下第一顆種子（圖鑑收集盡量保留）
+            const collected = raw && Array.isArray(raw.collected)
+              ? raw.collected.filter((k) => typeof k === "string" && /^[1-5]-[0-7]$/.test(k)).slice(0, 40)
+              : [];
+            valid = treeNewSeed(raw && treeIsInt(raw.cycle, 1, 1000000) ? raw.cycle : 1, collected);
+            forceInit = true;
+          }
+          const now = Date.now();
+          const next = treeClone(valid);
+          const settle = treeSettleState(next, now, { memorial: !!opts.memorial });
+          let result;
+          if (settle.departed || opts.settleOnly) {
+            result = { changed: settle.changed, events: settle.events, anim: settle.anim, ghost: settle.ghost };
+          } else {
+            result = mutator(next, now) || { changed: false };
+            result.events = (settle.events || []).concat(result.events || []);
+            if (!result.anim && settle.anim) result.anim = settle.anim;
+            if (settle.changed) result.changed = true;
+            if (settle.ghost && !result.ghost) result.ghost = settle.ghost;
+          }
+          if (forceInit) result.changed = true;
+          if (result.changed) soloTreeSave(next);
+          return { ok: true, changed: !!result.changed,
+            state: result.changed ? (treeValidState(next) || next) : valid,
+            updatedAt: null, result };
+        }
         for (let attempt = 0; attempt < 3; attempt++) {
           const { row, error } = await treeReadRow(client);
           if (error) return { ok: false, errorKind: treeIsMissingTable(error) ? "missing" : "error", error };
@@ -3045,9 +3215,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
          超過 75 秒（關瀏覽器／全部分頁離開）視為不在房間，nextAt 往後平移凍結，
          離開期間不累積。「離開並清除」一併清掉共享紀錄。 */
       /* TREE_WATER_START */
-      const TREE_WATER_KEY = "office-chatroom-tree-water-shared";
+      const TREE_WATER_KEY = SOLO ? "solo-tree-water" : "office-chatroom-tree-water-shared";
       const TREE_WATER_SESSION_KEY = "office-chatroom-tree-water"; // 舊版 sessionStorage，遷移後移除
-      const TREE_WATER_MS = 10 * TREE_MIN, TREE_WATER_MAX = 5;
+      const TREE_WATER_MS = (SOLO ? 5 : 10) * TREE_MIN, TREE_WATER_MAX = 5; // 單人掛機 5 分鐘 +1
       const TREE_WATER_HEARTBEAT_MS = 5000, TREE_WATER_STALE_MS = 75000;
       let treeWater = { chances: 0, nextAt: null, heartbeatAt: 0 };
       function treeWaterParse(raw) {
@@ -3078,6 +3248,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       // 初始化：優先讀共享紀錄；沒有才遷移舊版 sessionStorage 的機會與進度
       (function treeWaterInit() {
         if (treeWaterReadShared()) { treeWaterSync(); return; }
+        if (SOLO) return; // 單人版不遷移多人版舊紀錄，機會從 0 開始、之後存 solo key 保留
         try {
           const saved = JSON.parse(sessionStorage.getItem(TREE_WATER_SESSION_KEY) || "null");
           if (saved && treeIsInt(saved.chances, 0, TREE_WATER_MAX) &&
@@ -3091,7 +3262,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           sessionStorage.removeItem(TREE_WATER_SESSION_KEY);
         } catch (e) { /* 預覽環境擋 storage：只存記憶體 */ }
       })();
-      const treeWaterActive = () => unlocked && !gatePreviewOnly && Net.connected;
+      const treeWaterActive = () => unlocked && (SOLO || (!gatePreviewOnly && Net.connected));
       function treeAccrueWater() {
         treeWaterSync(); // 先同步其他分頁的最新機會數／下次時間
         if (!treeWaterActive()) return;
@@ -3141,6 +3312,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           : treeWater.nextAt ? Math.max(0, treeWater.nextAt - Date.now()) : TREE_WATER_MS;
       /* 其他分頁寫入共享紀錄（澆水扣減／獲得機會／離開清除）→ 本分頁即時同步 */
       window.addEventListener("storage", (ev) => {
+        if (SOLO && ev.key === SOLO_TREE_KEY) { // 另一個單人分頁澆水／孵化：本分頁同步樹狀態
+          const valid = treeValidState(soloTreeLoadRaw());
+          if (valid) {
+            treeState = valid; treeAvailable = true; treeDegradedKind = null;
+            if (typeof treeDexRefresh === "function") treeDexRefresh();
+            if (typeof treeRenderHud === "function") treeRenderHud();
+          }
+          return;
+        }
         if (ev.key !== TREE_WATER_KEY) return;
         const shared = treeWaterParse(ev.newValue);
         treeWater = shared || { chances: 0, nextAt: null, heartbeatAt: 0 };
@@ -3164,9 +3344,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       let treeDrops = [];
       let treeFruitWobbleAt = 0, treeFruitNextWobble = performance.now() + rand(4000, 9000);
       const treePillEl = document.getElementById("tree-pill");
+      const soloWaterBtnEl = document.getElementById("solo-water-btn"); // 單人版澆水鈕（標籤隨階段變）
       function treePhaseText() {
         if (!treeAvailable || !treeState) {
-          return treeDegradedKind ? "🌱 生命樹尚未啟用" : "🌱 生命樹 · 連線中…";
+          return treeDegradedKind ? "🌱 生命樹尚未啟用" : SOLO ? "🌱 生命樹 · 準備中…" : "🌱 生命樹 · 連線中…";
         }
         if (treeState.phase === "tree") {
           const st = treeStageOf(treeState);
@@ -3211,8 +3392,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           : "💧×" + treeWater.chances + " · " + (treeWaterActive() ? mm + ":" + ss : "連線後累積");
         treePillEl.textContent = treePhaseText() + "　" + waterText;
         treePillEl.title = treeAvailable
-          ? "點這裡或房間中央互動：澆水／敲果實／餵妖獸喝水。掛機每 10 分鐘 +1 次澆水機會（上限 5，多分頁共用）。妖獸白天每 2 小時消耗 1 心，口渴餵水恢復 1 心，睡醒恢復 2 心，30 小時走完一生（幼年→成長期→成年→老年）"
+          ? "點這裡或房間中央互動：澆水／敲果實／餵妖獸喝水。掛機每 " + (SOLO ? "5" : "10") + " 分鐘 +1 次澆水機會（上限 5" + (SOLO ? "，關掉分頁也保留" : "，多分頁共用") + "）。妖獸白天每 2 小時消耗 1 心，口渴餵水恢復 1 心，睡醒恢復 2 心，30 小時走完一生（幼年→成長期→成年→老年）"
           : "生命樹尚未啟用；澆水機會照常累積";
+        if (SOLO && soloWaterBtnEl && treeAvailable && treeState) {
+          const label = treeState.phase === "fruit" ? "🍎 敲果實"
+            : treeState.phase === "pet" ? "💧 餵水" : "💧 澆水";
+          if (soloWaterBtnEl.textContent !== label) soloWaterBtnEl.textContent = label;
+        }
       }
       function treePlayAnim(kind, ghost) {
         if (!kind) return;
@@ -3275,7 +3461,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (res.changed && res.result) {
           treeAnnounce(res.result.events);
           treePlayAnim(res.result.anim, res.result.ghost);
-          if (!opts.silentBroadcast) {
+          if (!SOLO && !opts.silentBroadcast) {
             Net.broadcast("tree", {
               events: (res.result.events || []).slice(0, 4),
               anim: res.result.anim || null,
@@ -3287,6 +3473,22 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         return true;
       }
       async function treeRefresh(settle) {
+        if (SOLO) { // 本機結算：口渴／老化／離開公告寫進小窩紀錄，不連伺服器
+          if (!unlocked) return;
+          if (typeof bossMode !== "undefined" && bossMode) return;
+          const rawValid = treeValidState(soloTreeLoadRaw());
+          let memorial = false;
+          if (rawValid && rawValid.phase === "pet") {
+            const preview = treeSettleState(treeClone(rawValid), Date.now());
+            memorial = !!preview.departed && Date.now() - treeSeenAliveAt > 180000;
+            if (!preview.departed) treeSeenAliveAt = Date.now();
+          }
+          const res = await treeMutateCore(null, () => ({ changed: false }),
+            { settleOnly: true, memorial });
+          treeApplyResult(res, { silentBroadcast: true });
+          if (treeState && treeState.phase === "pet") treeSeenAliveAt = Date.now();
+          return;
+        }
         if (!unlocked || gatePreviewOnly || !Net.connected || !Net.client) return;
         if (typeof bossMode !== "undefined" && bossMode) return;
         const { row, error } = await treeReadRow(Net.client);
@@ -3405,12 +3607,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (treeBusy || nowMs - treeLastInteractAt < 250) return;
         treeLastInteractAt = nowMs;
         treeAccrueWater();
-        if (gatePreviewOnly || !Net.connected || !Net.client) {
+        if (!SOLO && (gatePreviewOnly || !Net.connected || !Net.client)) {
           showToast("🌱 生命樹尚未啟用（未連線）");
           return;
         }
         if (!treeAvailable || !treeState) {
-          showToast("🌱 生命樹尚未啟用，澆水機會先幫你存著（💧×" + treeWater.chances + "）");
+          showToast(SOLO ? "🌱 生命樹準備中，稍等一下下"
+            : "🌱 生命樹尚未啟用，澆水機會先幫你存著（💧×" + treeWater.chances + "）");
           treeSchedulePoll(200);
           return;
         }
@@ -3489,7 +3692,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
                 if (isNewDex && state.collected.length < 40) state.collected.push(dexKey);
                 return { changed: true, anim: "birth", events: [{ kind: "system",
                   text: "🎉 果實破裂了！誕生了 " + "★".repeat(tier) + " " + treeLabelOf(tier, species) +
-                    "（幼年）！牠會在 30 小時內長大到老年，大家一起照顧牠，口渴時餵水能恢復 1 顆心 💧" +
+                    "（幼年）！牠會在 30 小時內長大到老年，" + (SOLO ? "好好照顧牠" : "大家一起照顧牠") + "，口渴時餵水能恢復 1 顆心 💧" +
                     (isNewDex ? "（📖 圖鑑新收集 " + state.collected.length + " / 40，點書架查看）" : "") }] };
               }
               const after = crackOf(state);
@@ -3547,6 +3750,13 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       function treeOnUnlock() {
         treeWaterSync(); // 解鎖前不累積；心跳中斷期間由 treeAccrueWater 凍結倒數
         treeSeenAliveAt = 0; // 重新進房：若妖獸已離開，用紀念式公告
+        if (SOLO) { // 先把本機狀態載進畫面，再結算離開期間的變化（紀念公告進小窩紀錄）
+          const valid = treeValidState(soloTreeLoadRaw());
+          if (valid) { treeState = valid; treeAvailable = true; treeDegradedKind = null; }
+          treeStartLoops(true);
+          treeRefresh(true);
+          return;
+        }
         treeStartLoops(true);
       }
       function treeOnLock() {
@@ -3566,12 +3776,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
       }
       function treeOnNetStatus(state) {
+        if (SOLO) { treeAccrueWater(); treeRenderHud(); return; }
         // 連線狀態變化時先同步共享澆水紀錄；斷線期間心跳中斷，倒數自動凍結不誤計
         treeAccrueWater();
         if (state === "online" && unlocked) treeStartLoops(true);
         treeRenderHud();
       }
       function treeLeaveClear() {
+        if (SOLO) return; // 單人小窩進度不清除（沒有離開清除鈕）
         if (typeof treeDexHide === "function") treeDexHide();
         treeStopLoops();
         treeWater = { chances: 0, nextAt: null, heartbeatAt: 0 };
@@ -5028,7 +5240,30 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         id: "me", name: "小明", x: 5.2, y: 6.2, isPlayer: true,
         outfit: "#31907f", pants: "#3c4a57", hair: "short", hairColor: "#3a2e28", skin: "#ffd9b8",
       });
-      const characters = [player]; // 房間只有真人：自己＋Presence 同步進來的同事
+      /* 單人版造型存本機（solo-profile），下次回小窩還是同一個樣子 */
+      const SOLO_PROFILE_KEY = "solo-profile";
+      function soloSaveProfile() {
+        if (!SOLO) return;
+        try {
+          localStorage.setItem(SOLO_PROFILE_KEY, JSON.stringify({
+            outfit: player.outfit, pants: player.pants, hair: player.hair,
+            hairColor: player.hairColor, skin: player.skin,
+          }));
+        } catch (e) { /* 存不了就只影響下次造型 */ }
+      }
+      if (SOLO) {
+        try {
+          const prof = JSON.parse(localStorage.getItem(SOLO_PROFILE_KEY) || "null");
+          if (prof && typeof prof === "object") {
+            player.outfit = validColor(prof.outfit, player.outfit);
+            player.pants = validColor(prof.pants, player.pants);
+            if (VALID_HAIR.has(prof.hair)) player.hair = prof.hair;
+            player.hairColor = validColor(prof.hairColor, player.hairColor);
+            player.skin = validColor(prof.skin, player.skin);
+          }
+        } catch (e) { /* 預覽環境擋 localStorage：用預設造型 */ }
+      }
+      const characters = [player]; // 房間只有真人：自己＋Presence 同步進來的同事（單人版只有自己）
       const remotes = new Map(); // 真人同事：clientId -> 人物
       function syncCharacters() {
         characters.length = 0;
@@ -5360,6 +5595,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       }
       /* 頭頂右上角的狀態小圖示徽章 */
       function drawStatusBadge(c, t) {
+        if (SOLO) return; // 單人版沒有狀態列，頭頂不掛狀態徽章
         const st = statusOf(c);
         const [hx, hy] = toScreen(c.x, c.y, visualZ(c) + 96);
         const bob = Math.sin(t * 2 + c.blinkOff) * 1.6;
@@ -5505,7 +5741,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         const now = performance.now();
         c.bubble = { text, shownAt: now, until: now + clamp(2600 + text.length * 130, 3000, 7200) };
         if (!opts.silent && !(c.isPlayer && !opts.local && Net.connected)) addLog(c, text);
-        if (c.isPlayer && !opts.local) Net.sendMessage(text);
+        if (!SOLO && c.isPlayer && !opts.local) Net.sendMessage(text);
       }
 
       /* ---------- 移動 ---------- */
@@ -6267,7 +6503,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       pipPlaceholder.className = "pip-placeholder";
       pipPlaceholder.innerHTML =
         '<span class="big">🪟</span>' +
-        "<p>聊天室正在浮動視窗中<br>切換分頁或視窗都看得到，也能直接打字聊天</p>" +
+        (SOLO
+          ? "<p>單人小窩正在浮動視窗中<br>切換分頁或視窗都看得到，生命樹照常長大</p>"
+          : "<p>聊天室正在浮動視窗中<br>切換分頁或視窗都看得到，也能直接打字聊天</p>") +
         '<button type="button">移回這個頁面</button>';
       pipPlaceholder.querySelector("button").addEventListener("click", () => closePip());
 
@@ -6291,8 +6529,9 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       function updatePipLabels() {
         pipBtn.textContent = pipWindow ? "↩ 移回原頁面" : "🪟 浮動視窗";
         pipBtn.title = pipWindow
-          ? "把聊天室移回原頁面"
-          : "把聊天室開成浮在最上層的小視窗（Chrome / Edge）";
+          ? (SOLO ? "把小窩移回原頁面" : "把聊天室移回原頁面")
+          : (SOLO ? "把小窩開成浮在最上層的小視窗（Chrome / Edge）"
+                  : "把聊天室開成浮在最上層的小視窗（Chrome / Edge）");
         bossBtn.textContent = pipWindow ? "📊 隱藏 `" : "📊 老闆鍵 `";
         bossBtn.title = pipWindow
           ? "老闆鍵：收起浮動視窗並切成試算表（鍵盤按 ` 或 Esc）"
@@ -6329,7 +6568,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         });
         clearUnread(); // 展開就是要看聊天，未讀歸零、停止閃爍
         treeRestartLoops(); // 展開立即重算澆水倒數並確保計時器鏈活著
-        chatInput.focus(); // 用參照：輸入框在舞台裡，移入浮動視窗後主文件找不到
+        if (!SOLO) chatInput.focus(); // 用參照：輸入框在舞台裡，移入浮動視窗後主文件找不到
       }
       pipMinBtn.addEventListener("click", minimizePip);
       pipMiniBar.addEventListener("click", expandPip); // 展開鈕的點擊也會冒泡到這裡
@@ -6341,7 +6580,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
          展開時還原成正常浮動視窗預設尺寸 */
       const PIP_DEFAULT_W = 420, PIP_DEFAULT_H = 680, PIP_MINI_H = 110;
       async function openPip(startMinimized) {
-        if (!unlocked) { showToast("請先輸入通關密語。"); return; }
+        if (!unlocked) { showToast(SOLO ? "小窩準備中…" : "請先輸入通關密語。"); return; }
         if (pipWindow) {
           pipWindow.focus();
           if (startMinimized) minimizePip();
@@ -6369,7 +6608,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         win.document.documentElement.lang = "zh-Hant";
         win.document.title = onlineTitle(); // 小聊聊 (N)，未連線只「小聊聊」
         copyStylesTo(win.document);
-        win.document.body.className = "pip-body" + (startMinimized ? " pip-min" : "");
+        win.document.body.className = "pip-body" + (SOLO ? " solo-mode" : "") + (startMinimized ? " pip-min" : "");
         applyPipTheme(); // 沿用上次的深淺色選擇（預設淺色）
         // 原頁面留一個占位說明，聊天室本體移入浮動視窗
         appEl.insertBefore(pipPlaceholder, sidebarEl);
@@ -6397,11 +6636,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           // 直接收成小列不是在看聊天：未讀保留，徽章／預覽／閃爍照常提醒，
           // 點小列展開才歸零（與浮動視窗內按縮小一致）
           renderUnread();
-          addLog(null, "聊天室已直接縮小成小列，有新訊息會晃動提醒；點「展開視窗」回到完整畫面", "system");
+          addLog(null, SOLO
+            ? "小窩已直接縮小成小列，妖獸口渴時會提醒；點「展開視窗」回到完整畫面"
+            : "聊天室已直接縮小成小列，有新訊息會晃動提醒；點「展開視窗」回到完整畫面", "system");
         } else {
           clearUnread(); // 開浮動視窗就是要看聊天，視為已讀（同時給 PiP 文件預設 favicon）
-          chatInput.focus(); // 用參照：輸入框已移入浮動視窗，主文件找不到
-          addLog(null, "聊天室已開成浮動視窗，切換分頁也看得到；按 ` 老闆鍵可立刻隱藏", "system");
+          if (!SOLO) chatInput.focus(); // 用參照：輸入框已移入浮動視窗，主文件找不到（單人版無聊天輸入）
+          addLog(null, SOLO
+            ? "小窩已開成浮動視窗，切換分頁也看得到；按 ` 老闆鍵可立刻隱藏"
+            : "聊天室已開成浮動視窗，切換分頁也看得到；按 ` 老闆鍵可立刻隱藏", "system");
         }
       }
       function restoreFromPip() {
@@ -6699,6 +6942,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
       };
       function onKeyDown(ev) {
+        // 「移動到客廳」確認框開著時 Esc 先關框，不觸發老闆鍵
+        if (ev.code === "Escape" && soloConfirmOpen) {
+          ev.preventDefault();
+          hideSoloConfirm();
+          return;
+        }
         // 圖鑑開著時 Esc 先關圖鑑，不觸發老闆鍵
         if (ev.code === "Escape" && typeof treeDexOpen !== "undefined" && treeDexOpen) {
           ev.preventDefault();
@@ -6714,7 +6963,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (bossMode) return;
         if (!unlocked) return; // 密語畫面只允許老闆鍵（上方已處理）
         if (ev.target.tagName === "INPUT") return; // 打字時不觸發打鬧／移動
-        if (!ev.repeat && (ev.code === "KeyZ" || ev.code === "KeyX" || ev.code === "KeyC")) {
+        if (!SOLO && !ev.repeat && (ev.code === "KeyZ" || ev.code === "KeyX" || ev.code === "KeyC")) {
           triggerAction(ev.code === "KeyZ" ? "slap" : ev.code === "KeyX" ? "kick" : "poop");
           return;
         }
@@ -6815,7 +7064,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       }
       /* 玩家觸發打鬧：太遠就先跑近再出手 */
       function triggerAction(type) {
-        if (bossMode || player.dragged) return; // 自己被拎著時沒辦法出手
+        if (SOLO || bossMode || player.dragged) return; // 單人版沒人可打鬧；自己被拎著時沒辦法出手
         const now = performance.now();
         if (now < player.actionCd || player.pending) return;
         const target = nearestOther(player);
@@ -6936,12 +7185,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         soundOn = !soundOn;
         muteBtn.textContent = soundOn ? "🔊" : "🔇";
         muteBtn.title = soundOn ? "音效開關（目前開）" : "音效開關（目前靜音）";
+        const sm = document.getElementById("solo-mute-btn");
+        if (sm) sm.textContent = muteBtn.textContent;
       });
 
       let lastSentAt = 0;
       const sendTooFast = () => performance.now() - lastSentAt < 800;
       function playerSay(rawText) {
-        if (!unlocked) return false;
+        if (SOLO || !unlocked) return false; // 單人版沒有聊天輸入
         const text = cleanText(rawText, 60).trim();
         if (!text) return false;
         if (sendTooFast()) { showToast("送太快了，稍等一下再送。"); return false; }
@@ -6985,9 +7236,11 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
         // 用參照不用 getElementById：膠囊在舞台裡，移入浮動視窗後主文件找不到，
         // 丟錯會中斷 onPresenceSync 後面的 renderUnread，標題／小列人數就凍結
-        if (onlineCountEl) onlineCountEl.textContent = Net.connected
-          ? "在線 " + (1 + remotes.size) + " 人"
-          : Net.connecting ? "連線中…" : "未連線";
+        if (onlineCountEl) onlineCountEl.textContent = SOLO
+          ? "🏠 單人小窩"
+          : Net.connected
+            ? "在線 " + (1 + remotes.size) + " 人"
+            : Net.connecting ? "連線中…" : "未連線";
       }
 
       /* ---------- 我的狀態切換 ---------- */
@@ -7032,6 +7285,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             set(color);
             el.querySelectorAll(".swatch").forEach(s => s.classList.toggle("sel", s === b));
             renderPresence();
+            soloSaveProfile();
             Net.profileChanged();
           });
           el.appendChild(b);
@@ -7051,6 +7305,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (!btn) return;
         player.hair = btn.dataset.hair;
         document.querySelectorAll("#hair-seg button").forEach(b => b.classList.toggle("sel", b === btn));
+        soloSaveProfile();
         Net.profileChanged();
       });
       const nameInput = document.getElementById("name-input");
@@ -7174,6 +7429,74 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         showToast("已離開並清除本機紀錄");
       }
 
+      /* ---------- 單人小窩 ↔ 多人客廳移動 ---------- */
+      function navigateSolo(toSolo) {
+        const u = new URL(location.href);
+        if (toSolo) u.searchParams.set("solo", "1");
+        else u.searchParams.delete("solo");
+        location.href = u.toString();
+      }
+      const soloConfirmEl = document.getElementById("solo-confirm");
+      function showSoloConfirm() {
+        soloConfirmOpen = true;
+        if (soloConfirmEl) {
+          soloConfirmEl.hidden = false;
+          const cancel = document.getElementById("solo-confirm-cancel");
+          if (cancel) cancel.focus();
+        }
+      }
+      function hideSoloConfirm() {
+        soloConfirmOpen = false;
+        if (soloConfirmEl) soloConfirmEl.hidden = true;
+      }
+      if (soloConfirmEl) {
+        soloConfirmEl.addEventListener("pointerdown", (ev) => {
+          if (ev.target === soloConfirmEl) hideSoloConfirm(); // 點框外取消，留在小窩
+        });
+        document.getElementById("solo-confirm-cancel").addEventListener("click", hideSoloConfirm);
+        document.getElementById("solo-confirm-go").addEventListener("click", () => navigateSolo(false));
+      }
+      const gateSoloBtn = document.getElementById("gate-solo-btn");
+      if (gateSoloBtn) gateSoloBtn.addEventListener("click", () => navigateSolo(true));
+      const customizeSoloBtn = document.getElementById("customize-solo-btn");
+      if (customizeSoloBtn) customizeSoloBtn.addEventListener("click", () => navigateSolo(true));
+      if (SOLO) {
+        document.getElementById("solo-water-btn").addEventListener("click", () => treeInteract());
+        document.getElementById("solo-dex-btn").addEventListener("click", () => treeDexShow());
+        document.getElementById("solo-move-btn").addEventListener("click", showSoloConfirm);
+        const soloMuteBtn = document.getElementById("solo-mute-btn");
+        soloMuteBtn.addEventListener("click", () => {
+          soundOn = !soundOn;
+          soloMuteBtn.textContent = soundOn ? "🔊" : "🔇";
+          soloMuteBtn.title = soundOn ? "音效開關（目前開）" : "音效開關（目前靜音）";
+          muteBtn.textContent = soloMuteBtn.textContent;
+        });
+        // 單人版文案：標題／紀錄區／提示都改成小窩口吻，不提聊天與在線
+        const sideTitle = document.querySelector(".side-head h1");
+        if (sideTitle) sideTitle.textContent = "單人小窩";
+        const logHead = document.querySelector(".log-head");
+        if (logHead) logHead.textContent = "小窩紀錄";
+        const pipLogHead = document.querySelector(".pip-log-head");
+        if (pipLogHead) pipLogHead.textContent = "小窩紀錄";
+        const pipLog = document.getElementById("pip-log");
+        if (pipLog) pipLog.setAttribute("aria-label", "小窩紀錄");
+        const dexFoot = document.querySelector(".dex-foot");
+        if (dexFoot) dexFoot.textContent = "8 大種族 × 5 等級共 40 種，果實孵出的妖獸會自動記錄在這裡（你的小窩收集，存在這台裝置）";
+        const hint = document.getElementById("hint");
+        if (hint) hint.textContent = "點地板走過去 · 點樹澆水 · 點書架看圖鑑 · 滾輪縮放 · 按 ` 老闆鍵";
+        const privacyNote = document.querySelector(".privacy-note");
+        if (privacyNote) privacyNote.textContent = "進度存在這台裝置的瀏覽器裡，關掉分頁再回來還在。";
+        const pipBtnSolo = document.getElementById("pip-btn");
+        if (pipBtnSolo) pipBtnSolo.title = "把小窩開成浮在最上層的小視窗（Chrome / Edge）";
+        const pipMinDirect = document.getElementById("pip-min-direct-btn");
+        if (pipMinDirect) pipMinDirect.title = "直接縮小成一條小列，妖獸口渴會提醒（Chrome / Edge）";
+        const scene = document.getElementById("scene");
+        if (scene) scene.setAttribute("aria-label", "2.5D 單人小窩，點地板讓小人物走過去，按住人物可以抓取拖放，點房間中央生命樹可以澆水，點左邊書架開啟妖獸圖鑑");
+        // 造型髮型按鈕與本機存的髮型同步
+        document.querySelectorAll("#hair-seg button").forEach((b) =>
+          b.classList.toggle("sel", b.dataset.hair === player.hair));
+      }
+
       /* ---------- 通關密語 ----------
          程式碼只存 SHA-256 hash，不存密語明文；解鎖狀態只存 sessionStorage
          （存 hash 當 token），同分頁重新整理不用重打，關分頁後要重打。
@@ -7213,15 +7536,19 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (!roomStarted) {
           roomStarted = true;
           placePlayerAtSpawn(); // 隨機空位出生（單人／預覽也一樣），位置進 Presence profilePayload
-          if (gatePreviewOnly) {
+          if (SOLO) { // 單人小窩：不連線、不載歷史，紀錄只寫自己的小窩紀錄區
+            setNetStatus("solo");
+            addLog(null, "🏠 歡迎來到單人小窩，這裡只有你，不用密語、不用連線，安心慢慢玩。", "system");
+            addLog(null, "小提示：點地板走過去，按住自己的人物可以抓起來亂放（丟沙發、茶几上也可以站）；房間中央是你的生命樹，掛機每 5 分鐘得 1 次澆水機會（上限 5，關掉分頁機會和進度都保留），點樹澆水、點果實敲打（一人也能敲開）、點妖獸餵水；妖獸 30 小時走完一生（幼年→成長期→成年→老年），白天每 2 小時消耗 1 心，口渴餵水恢復 1 心，睡醒恢復 2 心；點左邊書架或下方「📖 圖鑑」看 40 種妖獸收集；房間可用滾輪／雙指縮放、拖曳平移，左下角有縮放按鈕；按鍵盤 ` 或 Esc 是老闆鍵，瞬間變試算表；想去多人客廳時按下方「🚪 移動到客廳」", "system");
+          } else if (gatePreviewOnly) {
             setNetStatus("offline");
             addLog(null, "預覽模式（未連線）：房間只有你，訊息只會顯示在自己的畫面", "system");
           } else {
             addLog(null, "你走進了客廳，正在連上即時多人…一個人時房間就只有你，等待同事加入", "system");
             Net.join();
           }
-          addLog(null, "小提示：點地板走過去；按住自己或同事的人物可以抓起來亂放（丟沙發、茶几上也可以站）；下方可切換你的狀態；有同事在房間時 Z 巴頭、X 踹腳、C 丟大便（打鬧）；按「🪟 浮動視窗」可把聊天室浮在最上層；按鍵盤 ` 或 Esc 是老闆鍵，瞬間變試算表，再按一次切回；房間中央是大家共養的生命樹，掛機每 10 分鐘得 1 次澆水機會（多分頁共用），點樹澆水、點果實敲打（一人也能敲開）、點妖獸餵水；妖獸 30 小時走完一生（幼年→成長期→成年→老年），白天每 2 小時消耗 1 心，口渴餵水恢復 1 心，睡醒恢復 2 心；點左邊書架可以看妖獸圖鑑（8 大種族共 40 種）；房間可用滾輪／雙指縮放、拖曳平移，左下角有縮放按鈕", "system");
-        } else if (!gatePreviewOnly && !Net.connected && !Net.connecting) {
+          if (!SOLO) addLog(null, "小提示：點地板走過去；按住自己或同事的人物可以抓起來亂放（丟沙發、茶几上也可以站）；下方可切換你的狀態；有同事在房間時 Z 巴頭、X 踹腳、C 丟大便（打鬧）；按「🪟 浮動視窗」可把聊天室浮在最上層；按鍵盤 ` 或 Esc 是老闆鍵，瞬間變試算表，再按一次切回；房間中央是大家共養的生命樹，掛機每 10 分鐘得 1 次澆水機會（多分頁共用），點樹澆水、點果實敲打（一人也能敲開）、點妖獸餵水；妖獸 30 小時走完一生（幼年→成長期→成年→老年），白天每 2 小時消耗 1 心，口渴餵水恢復 1 心，睡醒恢復 2 心；點左邊書架可以看妖獸圖鑑（8 大種族共 40 種）；房間可用滾輪／雙指縮放、拖曳平移，左下角有縮放按鈕", "system");
+        } else if (!SOLO && !gatePreviewOnly && !Net.connected && !Net.connecting) {
           addLog(null, "重新連上即時多人…", "system");
           Net.forceRejoin(); // 先拆舊 channel/client，避免重複訂閱
         }
@@ -7307,7 +7634,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
       /* ---------- 未連線徽章／膠囊：點一下手動重連 ---------- */
       function manualReconnect() {
-        if (!unlocked || gatePreviewOnly || Net.connected) return;
+        if (SOLO || !unlocked || gatePreviewOnly || Net.connected) return;
         addLog(null, "手動重新連線中…", "system");
         Net.forceRejoin();
       }
@@ -7318,10 +7645,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         });
       }
 
-      /* ---------- 開場（先密語，解鎖後才連線） ---------- */
+      /* ---------- 開場（多人版先密語，解鎖後才連線；單人版直接進小窩） ---------- */
       renderPresence();
       rafId = rafWin.requestAnimationFrame(frame);
-      if (storedGateToken()) {
+      if (SOLO) {
+        unlockRoom(false); // 不用通關密語、不連 Supabase
+      } else if (storedGateToken()) {
         unlockRoom(false); // 同一分頁重新整理：直接進房並連線
       } else {
         if (!gateCryptoAvailable) gateBtn.textContent = "預覽進入";
