@@ -728,7 +728,7 @@
         <!-- 浮動視窗最小化小列：只在 PiP 收起時顯示，點任意處展開 -->
         <div class="pip-mini-bar" id="pip-mini-bar" role="button" tabindex="0"
              title="展開浮動視窗" aria-label="展開浮動視窗">
-          <span class="pip-mini-title">💬 小聊聊</span>
+          <span class="pip-mini-title" id="pip-mini-title">💬 小聊聊</span>
           <span class="pip-mini-dot" id="pip-mini-dot" title="連線中…"></span>
           <span class="pip-mini-badge" id="pip-mini-badge" hidden></span>
           <button id="pip-expand-btn" type="button" title="展開視窗" aria-label="展開浮動視窗">展開視窗</button>
@@ -1064,6 +1064,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           miniDot.title = state === "online" ? "即時多人連線中" : state === "offline" ? "未連線" : "連線中…";
         }
         if (typeof renderPresence === "function") renderPresence();
+        // 連上／斷線會改變標題的在線人數顯示（未連線不顯示人數），同步標題狀態機
+        if (typeof renderUnread === "function") renderUnread();
       }
 
       const Net = {
@@ -1566,6 +1568,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
         Net.initialSyncDone = true;
         syncCharacters();
+        renderUnread(); // 有人進出：主分頁／浮動視窗標題與收起小列的在線人數 (N) 即時更新
         maybeAdjustSpawnOverlap(); // 進房初期出生點與同事重疊時，自動挪到空位一次
       }
 
@@ -3039,12 +3042,27 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
          瀏覽器沒有讓工作列閃爍的 API，改用標題交替＋圖示徽章提醒（像 LINE 亮圖示）；
          不要求 Notification 權限、不搶 focus。狀態機：
          - 沒在看（主分頁隱藏／未聚焦，且浮動視窗也未聚焦，或老闆模式中）收到同事訊息 → 未讀 +1
-         - 主分頁標題：老闆模式維持 Excel 偽裝（未讀先累計，關閉後顯示 (n)）；
-           隱藏且有未讀顯示 (n) 小聊聊、隱藏無未讀維持 Excel 偽裝；可見有未讀 (n)、無未讀小聊聊
-         - 浮動視窗開著且未聚焦：標題每秒交替「(n) 🔔 小聊聊」↔「小聊聊」，favicon 徽章同步閃
+         - 標題基底：在線（已解鎖且已連線）顯示「小聊聊 (N)」，N＝在線真人總數含自己
+           （Presence remotes＋1，有人進出由 presence sync 即時更新）；未解鎖／未連線
+           只顯示「小聊聊」，不顯示人數。收起小列的「💬 小聊聊」同步加 (N)
+         - 主分頁標題：老闆模式維持 Excel 偽裝（未讀先累計，關閉後顯示 (未讀) 小聊聊 (N)）；
+           隱藏且有未讀顯示 (未讀) 小聊聊 (N)、隱藏無未讀維持 Excel 偽裝不露人數；
+           可見有未讀 (未讀) 小聊聊 (N)、無未讀小聊聊 (N)
+         - 浮動視窗開著且未聚焦：標題每秒交替「(未讀) 🔔 小聊聊 (N)」↔「小聊聊 (N)」，
+           favicon 徽章同步閃
          - 回主分頁可見＋聚焦、點／聚焦浮動視窗、或在主頁面操作 → 未讀歸零、停止閃爍、圖示恢復 */
       const chatTitle = document.title; // 小聊聊
       const BOSS_TITLE = "2026_Q4_部門預算彙總.xlsx - Excel";
+      /* 標題基底：在線才加括號人數（remotes 是真人同事，自己 +1） */
+      function onlineTitle() {
+        return unlocked && Net.connected
+          ? chatTitle + " (" + (1 + remotes.size) + ")"
+          : chatTitle;
+      }
+      /* 收起小列元素先抓住參照：舞台移入浮動視窗後，主文件 getElementById 找不到，
+         參照本身在節點被浮動視窗收養後仍有效 */
+      const pipMiniTitleEl = document.getElementById("pip-mini-title");
+      const pipMiniBadgeEl = document.getElementById("pip-mini-badge");
       let bossMode = false;
       let unreadCount = 0;
       let bossClosedAt = 0;
@@ -3097,31 +3115,32 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         pipFlashTimer = null; pipFlashWin = null; pipFlashOn = false;
       }
       function renderUnread() {
-        // 浮動視窗最小化小列的未讀徽章（有未讀才顯示數字）
-        const miniBadge = document.getElementById("pip-mini-badge");
-        if (miniBadge) {
-          miniBadge.hidden = unreadCount === 0;
-          miniBadge.textContent = unreadCount > 0 ? unreadLabel() : "";
+        const baseTitle = onlineTitle(); // 小聊聊 (N)；未解鎖／未連線只「小聊聊」
+        // 浮動視窗最小化小列：標題同步 (N)，未讀徽章有未讀才顯示數字
+        if (pipMiniTitleEl) pipMiniTitleEl.textContent = "💬 " + baseTitle;
+        if (pipMiniBadgeEl) {
+          pipMiniBadgeEl.hidden = unreadCount === 0;
+          pipMiniBadgeEl.textContent = unreadCount > 0 ? unreadLabel() : "";
         }
         // 主分頁標題與圖示
         if (bossMode) {
           document.title = BOSS_TITLE;
           setFavicon(document, BLANK_FAVICON);
         } else if (unreadCount > 0) {
-          document.title = "(" + unreadLabel() + ") " + chatTitle;
+          document.title = "(" + unreadLabel() + ") " + baseTitle;
           setFavicon(document, drawFavicon(true));
         } else if (document.hidden) {
-          document.title = BOSS_TITLE; // 隱藏且無未讀：維持 Excel 偽裝
+          document.title = BOSS_TITLE; // 隱藏且無未讀：維持 Excel 偽裝，不露人數
           setFavicon(document, BLANK_FAVICON);
         } else {
-          document.title = chatTitle;
+          document.title = baseTitle;
           setFavicon(document, drawFavicon(false));
         }
         // 浮動視窗：未讀且（未聚焦或收起成小列）才閃；展開聚焦／歸零就停並恢復
         if (!pipWindow) { stopPipFlash(); return; }
         const pipDoc = pipWindow.document;
         if (unreadCount > 0 && (!pipDoc.hasFocus() || pipMinimized)) {
-          pipDoc.title = pipFlashOn ? "(" + unreadLabel() + ") 🔔 " + chatTitle : chatTitle;
+          pipDoc.title = pipFlashOn ? "(" + unreadLabel() + ") 🔔 " + baseTitle : baseTitle;
           setFavicon(pipDoc, drawFavicon(pipFlashOn));
           if (pipFlashTimer == null) {
             pipFlashWin = pipWindow;
@@ -3132,7 +3151,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           }
         } else {
           stopPipFlash();
-          pipDoc.title = chatTitle;
+          pipDoc.title = baseTitle;
           setFavicon(pipDoc, drawFavicon(false));
         }
       }
@@ -3552,7 +3571,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         pipWindow = win;
         pipMinimized = false; pipSizeBeforeMin = null; // 每次開浮動視窗都是完整畫面
         win.document.documentElement.lang = "zh-Hant";
-        win.document.title = chatTitle;
+        win.document.title = onlineTitle(); // 小聊聊 (N)，未連線只「小聊聊」
         copyStylesTo(win.document);
         win.document.body.className = "pip-body";
         applyPipTheme(); // 沿用上次的深淺色選擇（預設淺色）
@@ -4296,6 +4315,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         gateScreen.classList.add("hidden");
         appEl.inert = false;
         appEl.removeAttribute("aria-hidden");
+        renderUnread(); // 解鎖當下尚未連線，標題先「小聊聊」，連上後由 setNetStatus 加 (N)
         enterRoom();
       }
       function lockRoom() {
@@ -4310,6 +4330,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         (gateNameInput.value ? gateInput : gateNameInput).focus();
         appEl.inert = true;
         appEl.setAttribute("aria-hidden", "true");
+        renderUnread(); // 未解鎖不顯示人數：標題與小列恢復只「小聊聊」
       }
       // 進房前把通關畫面的暱稱套用好，Presence 一開始就是這個暱稱，不會先以「小明」上線再改名；
       // 清洗後為空用「小明」。密語錯誤時不呼叫這裡，暱稱欄位內容保留不清空。
