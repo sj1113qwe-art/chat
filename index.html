@@ -181,13 +181,24 @@
         font-size: 14.5px; font-weight: 900;
       }
       /* ---------- 浮動視窗深淺色（預設淺色，辦公室角落不突兀；主頁面不受影響） ---------- */
-      .hud-btns { display: flex; gap: 8px; align-items: center; }
-      /* 深淺色與最小化按鈕只在浮動視窗內顯示（主頁面不顯示） */
-      #pip-theme-btn, #pip-min-btn {
+      .hud-btns { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+      /* 深淺色與縮小視窗按鈕只在浮動視窗內顯示（主頁面不顯示） */
+      #pip-theme-btn {
         display: none; pointer-events: auto;
         width: 38px; height: 38px; border-radius: 999px; border: none;
         font-size: 17px; line-height: 1; font-weight: 900;
         align-items: center; justify-content: center;
+        transition: transform 0.12s ease, filter 0.12s ease;
+      }
+      /* 縮小視窗：文字膠囊鈕，主色底高對比，深淺色都醒目 */
+      #pip-min-btn {
+        display: none; pointer-events: auto;
+        min-height: 38px; padding: 7px 15px; border-radius: 999px; border: none;
+        background: var(--accent); color: var(--accent-ink);
+        font-size: 14px; line-height: 1; font-weight: 900; letter-spacing: 0.02em;
+        white-space: nowrap;
+        align-items: center; justify-content: center;
+        box-shadow: 0 6px 18px rgba(5, 25, 22, 0.35);
         transition: transform 0.12s ease, filter 0.12s ease;
       }
       #pip-theme-btn:hover, #pip-min-btn:hover { filter: brightness(1.06); }
@@ -223,16 +234,24 @@
         --shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
       }
       body.pip-body .stage-col { height: 100%; gap: 10px; }
-      body.pip-body #pip-theme-btn, body.pip-body #pip-min-btn {
+      body.pip-body #pip-theme-btn {
         display: inline-flex;
         background: rgba(255, 255, 255, 0.9); color: #22303a;
         border: 1px solid var(--line);
         box-shadow: 0 4px 14px rgba(31, 45, 55, 0.12);
       }
-      body.pip-body.pip-dark #pip-theme-btn, body.pip-body.pip-dark #pip-min-btn {
+      body.pip-body #pip-min-btn {
+        display: inline-flex;
+        background: var(--accent); color: var(--accent-ink);
+        box-shadow: 0 4px 14px rgba(31, 45, 55, 0.22);
+      }
+      body.pip-body.pip-dark #pip-theme-btn {
         background: rgba(8, 32, 29, 0.62); color: #eaf5f1;
         border-color: rgba(255, 255, 255, 0.16);
         box-shadow: 0 6px 18px rgba(5, 25, 22, 0.35);
+      }
+      body.pip-body.pip-dark #pip-min-btn {
+        box-shadow: 0 6px 18px rgba(5, 25, 22, 0.45);
       }
       /* 淺色：舞台外框、提示膠囊、老闆鍵都改白底深字 */
       body.pip-body:not(.pip-dark) .stage-card {
@@ -332,10 +351,12 @@
       .pip-mini-badge[hidden] { display: none; }
       #pip-expand-btn {
         margin-left: auto; flex: none;
-        width: 38px; height: 38px; border-radius: 999px;
-        border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
-        font-size: 16px; line-height: 1;
+        min-height: 38px; padding: 7px 15px; border-radius: 999px; border: none;
+        background: var(--accent); color: var(--accent-ink);
+        font-size: 14px; line-height: 1; font-weight: 900; letter-spacing: 0.02em;
+        white-space: nowrap;
         display: inline-flex; align-items: center; justify-content: center;
+        box-shadow: 0 4px 14px rgba(31, 45, 55, 0.18);
         transition: transform 0.12s ease, filter 0.12s ease;
       }
       #pip-expand-btn:hover { filter: brightness(1.06); }
@@ -695,7 +716,7 @@
           <span class="pip-mini-title">💬 小聊聊</span>
           <span class="pip-mini-dot" id="pip-mini-dot" title="連線中…"></span>
           <span class="pip-mini-badge" id="pip-mini-badge" hidden></span>
-          <button id="pip-expand-btn" type="button" title="展開" aria-label="展開浮動視窗">⤢</button>
+          <button id="pip-expand-btn" type="button" title="展開視窗" aria-label="展開浮動視窗">展開視窗</button>
         </div>
         <div class="stage-card" id="stage-card">
           <canvas id="scene" aria-label="2.5D 房間，點地板讓小人物走過去，按住人物可以抓取拖放到任何地方"></canvas>
@@ -704,7 +725,7 @@
             <span class="hud-right">
               <span class="pill hint" id="hint">點地板走過去 · 按住人物抓起來亂放 · 按 ` 老闆鍵</span>
               <span class="hud-btns">
-                <button id="pip-min-btn" title="最小化" aria-label="最小化浮動視窗">－</button>
+                <button id="pip-min-btn" title="縮小視窗" aria-label="縮小浮動視窗">縮小視窗</button>
                 <button id="pip-theme-btn" title="切換深色" aria-label="切換浮動視窗深色">🌙</button>
                 <button id="pip-btn" title="把聊天室開成浮在最上層的小視窗（Chrome / Edge）">🪟 浮動視窗</button>
               </span>
