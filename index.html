@@ -88,6 +88,18 @@
       }
       .pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #5fd68a; box-shadow: 0 0 0 3px rgba(95, 214, 138, 0.25); }
       .hint { transition: opacity 0.6s ease, transform 0.6s ease; font-weight: 500; }
+      .hud-left { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-width: 0; }
+      #tree-pill {
+        pointer-events: auto; border: 1px solid rgba(255, 233, 191, 0.45);
+        font-size: 12.5px; max-width: min(52vw, 340px);
+        overflow: hidden; text-overflow: ellipsis;
+      }
+      #tree-pill[hidden] { display: none; }
+      #tree-pill:hover { filter: brightness(1.18); }
+      #tree-pill:active { transform: scale(0.96); }
+      body.pip-body:not(.pip-dark) #tree-pill {
+        background: rgba(255, 255, 255, 0.9); color: var(--ink); border-color: var(--line);
+      }
       .hint.gone { opacity: 0; transform: translateY(-6px); }
 
       /* ---------- 輸入區 ---------- */
@@ -814,9 +826,12 @@
           <button id="pip-expand-btn" type="button" title="展開視窗" aria-label="展開浮動視窗">展開視窗</button>
         </div>
         <div class="stage-card" id="stage-card">
-          <canvas id="scene" aria-label="2.5D 房間，點地板讓小人物走過去，按住人物可以抓取拖放到任何地方"></canvas>
+          <canvas id="scene" aria-label="2.5D 房間，點地板讓小人物走過去，按住人物可以抓取拖放到任何地方，點房間中央生命樹可以澆水"></canvas>
           <div class="hud">
-            <span class="pill" id="online-pill"><span class="dot" id="online-dot"></span><span id="online-count">連線中…</span></span>
+            <span class="hud-left">
+              <span class="pill" id="online-pill"><span class="dot" id="online-dot"></span><span id="online-count">連線中…</span></span>
+              <button class="pill" id="tree-pill" type="button" hidden title="生命樹">🌱 生命樹</button>
+            </span>
             <span class="hud-right">
               <span class="pill hint" id="hint">點地板走過去 · 按住人物抓起來亂放 · 按 ` 老闆鍵</span>
               <span class="hud-btns">
@@ -1156,6 +1171,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (typeof renderPresence === "function") renderPresence();
         // 連上／斷線會改變標題的在線人數顯示（未連線不顯示人數），同步標題狀態機
         if (typeof renderUnread === "function") renderUnread();
+        if (typeof treeOnNetStatus === "function") { try { treeOnNetStatus(state); } catch (e) { /* 生命樹未就緒 */ } }
       }
 
       const Net = {
@@ -1371,6 +1387,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
               .on("broadcast", { event: "move" }, ({ payload }) => onRemoteMove(payload))
               .on("broadcast", { event: "action" }, ({ payload }) => onRemoteAction(payload))
               .on("broadcast", { event: "drag" }, ({ payload }) => onRemoteDrag(payload))
+              .on("broadcast", { event: "tree" }, ({ payload }) => onTreeBroadcast(payload))
               .subscribe(async (status) => {
                 if (joinGen !== this.sessionGen) return; // 已離開並清除，忽略舊連線回呼
                 if (status === "SUBSCRIBED") {
@@ -1389,6 +1406,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
                   this.hasConnectedOnce = true;
                   this.needsReconnectLog = false;
                   this.loadHistory();
+                  if (typeof treeStartLoops === "function") treeStartLoops(true); // 生命樹進房讀取＋輪詢
                 } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
                   countFailure();
                   const reason = status === "CHANNEL_ERROR" ? "連線通道錯誤（CHANNEL_ERROR）"
@@ -1796,7 +1814,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       [[0,0],[0,1],[0,2],[0,5],[0,6],[0,7],[0,9],           // 植物/書櫃/電視櫃
        [4,0],[5,0],[6,0],[7,0],[9,0],                        // 邊桌/沙發/立燈/植物
        [5,2],[6,2],                                          // 茶几
-       [2,6]                                                 // 懶骨頭
+       [2,6],                                                // 懶骨頭
+       [5,5]                                                 // 生命樹樹幹（房間中央，尋路繞行）
       ].forEach(([a, b]) => block(a, b));
       const tileFree = (tx, ty) =>
         tx >= 0 && ty >= 0 && tx < GRID && ty < GRID && !blocked.has(tx + "," + ty);
@@ -2456,6 +2475,1207 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         catEntity(),
       ];
 
+      /* =====================================================================
+         生命樹＋神奇小妖獸（全房間共養）
+         狀態存 Supabase tree_game id=1 的 state jsonb；每 5 秒輪詢＋
+         Broadcast 即時通知重讀；寫入樂觀鎖（eq updated_at）衝突重試 3 次。
+         表不存在／資料異常時優雅降級：中央小種子裝飾＋提示一次，聊天不受影響。
+         等級（threshold）只存在 state，UI 永不顯示等級／所需次數／已澆次數。
+         ===================================================================== */
+      /* TREE_PURE_START */
+      const TREE_X = 5.3, TREE_Y = 5.3; // 房間中央（地毯前方空位，避開茶几／沙發動線）
+      const TREE_THRESHOLDS = [10, 20, 30, 40, 50];
+      const TREE_SPECIES = [
+        // ★1（40%）
+        [{ name: "團子獸", body: "#f2c14e", belly: "#fdf3d0", ear: "round", tail: "ball", pattern: "spots" },
+         { name: "芽芽獸", body: "#7ba05b", belly: "#e8f3d8", ear: "leaf", tail: "leaf", pattern: "none" },
+         { name: "泡泡獸", body: "#7fb8d8", belly: "#e3f2fb", ear: "round", tail: "ball", pattern: "bubbles" },
+         { name: "棉花獸", body: "#f4e8ee", belly: "#ffffff", ear: "long", tail: "ball", pattern: "spots" }],
+        // ★2（30%）
+        [{ name: "風鈴獸", body: "#a8c8a0", belly: "#f2f7e8", ear: "point", tail: "curl", pattern: "stripes" },
+         { name: "莓果獸", body: "#d97b8c", belly: "#fbe8ec", ear: "round", tail: "leaf", pattern: "spots" },
+         { name: "星砂獸", body: "#e8b45a", belly: "#fdf0d0", ear: "point", tail: "star", pattern: "stars" },
+         { name: "霧尾獸", body: "#9db8c8", belly: "#eef4f8", ear: "long", tail: "fluff", pattern: "stripes" }],
+        // ★3（18%）
+        [{ name: "月角獸", body: "#8a9ac8", belly: "#e8ecfb", ear: "point", horn: "moon", tail: "curl", pattern: "stars" },
+         { name: "焰耳獸", body: "#e08a4e", belly: "#fdeeda", ear: "flame", tail: "flame", pattern: "stripes" },
+         { name: "晶翼獸", body: "#7fc8bc", belly: "#e6f7f3", ear: "round", wing: true, tail: "ball", pattern: "bubbles" },
+         { name: "潮汐獸", body: "#4e8ab8", belly: "#dceefb", ear: "fin", tail: "fin", pattern: "stripes" }],
+        // ★4（9%）
+        [{ name: "影月獸", body: "#5a5a8a", belly: "#d8d8ee", ear: "point", horn: "moon", wing: true, tail: "curl", pattern: "stars" },
+         { name: "雷紋獸", body: "#d8c84e", belly: "#fbf6d8", ear: "point", horn: "bolt", tail: "bolt", pattern: "stripes" },
+         { name: "花冠獸", body: "#c97b9a", belly: "#fbeef3", ear: "long", crown: "flower", tail: "fluff", pattern: "spots" },
+         { name: "雪翼獸", body: "#dcebf4", belly: "#ffffff", ear: "round", wing: true, crown: "crystal", tail: "fluff", pattern: "bubbles" }],
+        // ★5（3%）
+        [{ name: "星河獸", body: "#6a5aa8", belly: "#e6defb", ear: "point", horn: "star", wing: true, tail: "star", pattern: "stars" },
+         { name: "龍芽獸", body: "#4e9a6a", belly: "#e2f4e6", ear: "fin", horn: "antler", wing: true, tail: "fin", pattern: "stripes" },
+         { name: "夢雲獸", body: "#b89ad8", belly: "#f3ecfc", ear: "long", crown: "moon", wing: true, tail: "fluff", pattern: "bubbles" },
+         { name: "虹光獸", body: "#e88ab0", belly: "#fdf0f5", ear: "round", horn: "crystal", wing: true, tail: "rainbow", pattern: "spots" }],
+      ];
+      const treeSpeciesOf = (pet) => TREE_SPECIES[pet.tier - 1][pet.species];
+      function treeRollTier(r) {
+        const v = r == null ? Math.random() : r;
+        return v < 0.40 ? 1 : v < 0.70 ? 2 : v < 0.88 ? 3 : v < 0.97 ? 4 : 5;
+      }
+      function treeNewSeed(cycle) {
+        return {
+          phase: "tree", waters: 0,
+          threshold: TREE_THRESHOLDS[(Math.random() * TREE_THRESHOLDS.length) | 0],
+          fruitHits: 0, fruitNeed: 8 + ((Math.random() * 8) | 0),
+          pet: null, cycle: cycle || 1,
+        };
+      }
+      function treeStageOf(state) {
+        if (!state || state.phase !== "tree") return null;
+        const ratio = state.waters / state.threshold;
+        if (state.waters === 0) return { key: "seed", label: "種子", ratio: 0 };
+        if (ratio < 0.25) return { key: "sprout", label: "小樹苗", ratio };
+        if (ratio < 0.50) return { key: "young", label: "幼樹", ratio };
+        if (ratio < 0.80) return { key: "adult", label: "成樹", ratio };
+        return { key: "fruitTree", label: "果實樹", ratio };
+      }
+      const treeIsInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
+      const treeIsTs = (v) => Number.isFinite(v) && v > 1577836800000 && v < Date.now() + 86400000;
+      /* 讀取嚴格驗證型別與範圍，異常資料回 null（不覆寫、不弄壞畫面） */
+      function treeValidState(s) {
+        if (!s || typeof s !== "object" || Array.isArray(s)) return null;
+        if (!["tree", "fruit", "pet"].includes(s.phase)) return null;
+        if (!treeIsInt(s.waters, 0, 50)) return null;
+        if (!TREE_THRESHOLDS.includes(s.threshold)) return null;
+        if (!treeIsInt(s.fruitHits, 0, 30)) return null;
+        if (!treeIsInt(s.fruitNeed, 8, 15)) return null;
+        if (!treeIsInt(s.cycle, 1, 1000000)) return null;
+        let pet = null;
+        if (s.phase === "pet") {
+          const p = s.pet;
+          if (!p || typeof p !== "object" || Array.isArray(p)) return null;
+          if (!treeIsInt(p.tier, 1, 5) || !treeIsInt(p.species, 0, 3)) return null;
+          if (!treeIsInt(p.hp, 0, 5)) return null;
+          if (!treeIsTs(p.bornAt) || !treeIsTs(p.lastDrinkAt) ||
+              !treeIsTs(p.lastHpAt) || !treeIsTs(p.lastSettleAt)) return null;
+          if (p.lastDrinkAt < p.bornAt - 1000 || p.lastHpAt < p.bornAt - 1000) return null;
+          if (p.wakeDate != null && !(typeof p.wakeDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.wakeDate))) return null;
+          pet = {
+            tier: p.tier, species: p.species, hp: p.hp,
+            bornAt: p.bornAt, lastDrinkAt: p.lastDrinkAt,
+            lastHpAt: p.lastHpAt, lastSettleAt: p.lastSettleAt,
+            dayMs: Number.isFinite(p.dayMs) ? clamp(p.dayMs, 0, 3600000) : 0,
+            wakeDate: p.wakeDate || null,
+            thirstHits: treeIsInt(p.thirstHits, 0, 100) ? p.thirstHits : 0,
+            thirstWarnedFor: Number.isFinite(p.thirstWarnedFor) ? p.thirstWarnedFor : null,
+          };
+        }
+        return {
+          phase: s.phase, waters: s.waters, threshold: s.threshold,
+          fruitHits: s.fruitHits, fruitNeed: s.fruitNeed, pet, cycle: s.cycle,
+        };
+      }
+      /* 台灣時間（Asia/Taipei，Intl 取得）；白天 9:00~17:00，夜晚睡眠 */
+      const treeTzFmt = new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Asia/Taipei", year: "numeric", month: "2-digit", day: "2-digit",
+        hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
+      });
+      function treeTaipeiParts(ts) {
+        const parts = {};
+        for (const p of treeTzFmt.formatToParts(new Date(ts))) parts[p.type] = p.value;
+        return {
+          y: +parts.year, m: +parts.month, d: +parts.day,
+          hour: +parts.hour % 24, minute: +parts.minute, second: +parts.second,
+        };
+      }
+      const treeDateKey = (ts) => {
+        const p = treeTaipeiParts(ts);
+        return p.y + "-" + String(p.m).padStart(2, "0") + "-" + String(p.d).padStart(2, "0");
+      };
+      const treeIsDaytime = (ts) => { const h = treeTaipeiParts(ts).hour; return h >= 9 && h < 17; };
+      /* [a,b] 內的白天毫秒（台北固定 UTC+8，換算壁鐘時間逐日切 9~17 段） */
+      function treeDaytimeMs(a, b) {
+        if (b <= a) return 0;
+        const OFF = 8 * 3600000, DAY = 86400000;
+        let total = 0;
+        let dayStart = Math.floor((a + OFF) / DAY) * DAY - OFF; // 台北當日 00:00 的 UTC 時刻
+        for (; dayStart < b; dayStart += DAY) {
+          const segA = Math.max(a, dayStart + 9 * 3600000);
+          const segB = Math.min(b, dayStart + 17 * 3600000);
+          if (segB > segA) total += segB - segA;
+        }
+        return total;
+      }
+      const treeNightMs = (a, b) => Math.max(0, (b - a) - treeDaytimeMs(a, b));
+      const TREE_HOUR = 3600000, TREE_MIN = 60000;
+      /* 妖獸結算：就地修改 state clone，回傳 {changed, events, anim, departed, ghost}。
+         changed 只計「有意義」變化（扣心／恢復／口渴提醒／離開／wakeDate），
+         純時鐘推進不寫入，下次結算由舊時間點重算即可，避免每 5 秒寫一次。 */
+      function treeSettleState(state, now) {
+        const out = { changed: false, events: [], anim: null, departed: false, ghost: null };
+        if (!state || state.phase !== "pet" || !state.pet) return out;
+        const pet = state.pet;
+        const name = treeSpeciesOf(pet).name;
+        // 夜晚睡眠：口渴時鐘暫停（把 lastDrinkAt 往後推夜晚時長），早上不被夜裡扣心
+        const night = treeNightMs(pet.lastSettleAt, now);
+        if (night > 0) {
+          pet.lastDrinkAt += night;
+          if (pet.thirstWarnedFor) pet.thirstWarnedFor += night;
+        }
+        const daytime = treeIsDaytime(now);
+        // 早上 9:00 醒來恢復 1 顆心（每日一次；出生在白天不算睡過）
+        if (daytime && pet.wakeDate !== treeDateKey(now)) {
+          const p = treeTaipeiParts(now);
+          const today9 = Date.UTC(p.y, p.m - 1, p.d, 9) - 8 * TREE_HOUR;
+          if (pet.bornAt < today9 && pet.hp > 0 && pet.hp < 5) {
+            pet.hp += 1;
+            out.events.push({ kind: "system", text: "🌅 " + name + " 睡醒了，恢復 1 顆心（" + "❤️".repeat(pet.hp) + "）" });
+          }
+          pet.wakeDate = treeDateKey(now);
+          out.changed = true;
+        }
+        // 白天每滿 1 小時扣 1/5（1 顆心）；未滿的白天進度 dayMs 跨夜保留
+        const totalDay = pet.dayMs + treeDaytimeMs(pet.lastHpAt, now);
+        const deductions = Math.floor(totalDay / TREE_HOUR);
+        pet.dayMs = totalDay % TREE_HOUR;
+        pet.lastHpAt = now;
+        pet.lastSettleAt = now;
+        if (deductions > 0 && pet.hp > 0) {
+          pet.hp = Math.max(0, pet.hp - deductions);
+          out.changed = true;
+          if (pet.hp > 0) {
+            out.events.push({ kind: "system", text: "☀️ " + name + " 白天活動消耗了體力（" + "❤️".repeat(pet.hp) + "🤍".repeat(5 - pet.hp) + "）" });
+          }
+        }
+        // 口渴：20 分鐘提醒一次；超過 60 分鐘未喝扣 1 心，之後每 60 分鐘再扣
+        if (daytime && pet.hp > 0) {
+          const thirstMs = now - pet.lastDrinkAt;
+          if (thirstMs >= 20 * TREE_MIN && pet.thirstWarnedFor !== pet.lastDrinkAt) {
+            pet.thirstWarnedFor = pet.lastDrinkAt;
+            out.changed = true;
+            out.events.push({ kind: "system", text: "💧 " + name + " 口渴了，點牠餵水吧！" });
+          }
+          if (thirstMs >= 80 * TREE_MIN) {
+            const due = Math.floor((thirstMs - 80 * TREE_MIN) / (60 * TREE_MIN)) + 1;
+            if (due > pet.thirstHits) {
+              pet.hp = Math.max(0, pet.hp - (due - pet.thirstHits));
+              pet.thirstHits = due;
+              out.changed = true;
+              if (pet.hp > 0) {
+                out.events.push({ kind: "system", text: "🥵 " + name + " 太久沒喝水，扣了 1 顆心（" + "❤️".repeat(pet.hp) + "🤍".repeat(5 - pet.hp) + "）" });
+              }
+            }
+          }
+        }
+        // HP 歸零或滿 30 小時：化作光點離開，隨即新種子下一輪
+        if (pet.hp <= 0 || now - pet.bornAt >= 30 * TREE_HOUR) {
+          out.departed = true;
+          out.changed = true;
+          out.anim = "depart";
+          out.ghost = { tier: pet.tier, species: pet.species };
+          out.events.push({
+            kind: "system",
+            text: pet.hp <= 0
+              ? "✨ " + name + " 體力耗盡，化作光點離開了…房間中央冒出一顆新的生命樹種子 🌱"
+              : "✨ " + name + " 陪了大家 30 小時，化作光點離開了…房間中央冒出一顆新的生命樹種子 🌱",
+          });
+          Object.assign(state, treeNewSeed(state.cycle + 1));
+        }
+        return out;
+      }
+      const treeClone = (s) => JSON.parse(JSON.stringify(s));
+      const treeIsMissingTable = (error) => {
+        if (!error) return false;
+        const msg = String(error.message || error.code || "");
+        return error.code === "42P01" || error.code === "PGRST205" ||
+          /tree_game/.test(msg) && /(does not exist|schema cache|not find|relation)/i.test(msg);
+      };
+      async function treeReadRow(client) {
+        const { data, error } = await client.from("tree_game")
+          .select("id,state,updated_at").eq("id", 1).maybeSingle();
+        return { row: data || null, error: error || null };
+      }
+      async function treeInsertRow(client, state) {
+        const { data, error } = await client.from("tree_game")
+          .insert({ id: 1, state, updated_at: new Date().toISOString() })
+          .select("id,state,updated_at").single();
+        return { row: data || null, error: error || null };
+      }
+      async function treeWriteRow(client, state, prevUpdatedAt) {
+        // 無自動更新 trigger：前端自帶 updated_at=now；並保證比舊值至少新 1ms，
+        // 同毫秒連續寫入時樂觀鎖 eq 舊值才不會誤判通過
+        const prevMs = prevUpdatedAt ? Date.parse(prevUpdatedAt) : 0;
+        const nextMs = Math.max(Date.now(), (Number.isFinite(prevMs) ? prevMs : 0) + 1);
+        let q = client.from("tree_game")
+          .update({ state, updated_at: new Date(nextMs).toISOString() }).eq("id", 1);
+        q = prevUpdatedAt == null ? q.is("updated_at", null) : q.eq("updated_at", prevUpdatedAt);
+        const { data, error } = await q.select("id,state,updated_at");
+        return { rows: data || [], error: error || null };
+      }
+      /* 樂觀鎖寫入核心：讀 → 結算 → mutator 改 clone → eq updated_at 寫；
+         衝突（0 列）重讀重試最多 3 次。mutator 回 {changed, events, anim, reason} */
+      async function treeMutateCore(client, mutator, opts) {
+        opts = opts || {};
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const { row, error } = await treeReadRow(client);
+          if (error) return { ok: false, errorKind: treeIsMissingTable(error) ? "missing" : "error", error };
+          let curRow = row;
+          if (!curRow) {
+            const ins = await treeInsertRow(client, treeNewSeed(1));
+            if (ins.error) {
+              if (treeIsMissingTable(ins.error)) return { ok: false, errorKind: "missing", error: ins.error };
+              continue; // 別人搶先建了列：重讀
+            }
+            curRow = ins.row;
+          }
+          let valid = treeValidState(curRow.state);
+          let forceInit = false;
+          if (!valid && (curRow.state == null ||
+              (typeof curRow.state === "object" && !Array.isArray(curRow.state) &&
+               Object.keys(curRow.state).length === 0))) {
+            valid = treeNewSeed(1); // 空 state 視為未初始化，寫入第一顆種子
+            forceInit = true;
+          }
+          if (!valid) return { ok: false, errorKind: "invalid", state: null };
+          const now = Date.now();
+          const next = treeClone(valid);
+          const settle = treeSettleState(next, now);
+          let result;
+          if (settle.departed || opts.settleOnly) {
+            result = { changed: settle.changed, events: settle.events, anim: settle.anim, ghost: settle.ghost };
+          } else {
+            result = mutator(next, now) || { changed: false };
+            result.events = (settle.events || []).concat(result.events || []);
+            if (!result.anim && settle.anim) result.anim = settle.anim;
+            if (settle.changed) result.changed = true;
+            if (settle.ghost && !result.ghost) result.ghost = settle.ghost;
+          }
+          if (forceInit) result.changed = true;
+          if (!result.changed) return { ok: true, changed: false, state: valid, updatedAt: curRow.updated_at, result };
+          const wr = await treeWriteRow(client, next, curRow.updated_at);
+          if (wr.error) return { ok: false, errorKind: treeIsMissingTable(wr.error) ? "missing" : "error", error: wr.error };
+          if (wr.rows.length === 1) {
+            return { ok: true, changed: true, state: treeValidState(wr.rows[0].state) || next, updatedAt: wr.rows[0].updated_at, result };
+          }
+          // 衝突：別人先寫了，下一圈重讀重算
+        }
+        return { ok: false, errorKind: "conflict" };
+      }
+      /* TREE_PURE_END */
+
+      /* ---------- 個人澆水機會：掛機滿 10 分鐘 +1，上限 5 ----------
+         時間戳計算（背景／浮動／縮小都累積）；sessionStorage 保存，
+         重新整理保留、關分頁清空；「離開並清除」主動清空。 */
+      const TREE_WATER_KEY = "office-chatroom-tree-water";
+      const TREE_WATER_MS = 10 * TREE_MIN, TREE_WATER_MAX = 5;
+      let treeWater = { chances: 0, progressMs: 0, lastTickAt: Date.now() };
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(TREE_WATER_KEY) || "null");
+        if (saved && treeIsInt(saved.chances, 0, TREE_WATER_MAX) &&
+            Number.isFinite(saved.progressMs)) {
+          treeWater.chances = saved.chances;
+          treeWater.progressMs = clamp(saved.progressMs, 0, TREE_WATER_MS);
+        }
+      } catch (e) { /* 預覽環境擋 sessionStorage：只存記憶體 */ }
+      function treeSaveWater() {
+        try {
+          sessionStorage.setItem(TREE_WATER_KEY, JSON.stringify({
+            chances: treeWater.chances, progressMs: Math.round(treeWater.progressMs),
+          }));
+        } catch (e) { /* 存不了只影響重新整理保留 */ }
+      }
+      const treeWaterActive = () => unlocked && !gatePreviewOnly && Net.connected;
+      function treeAccrueWater() {
+        const now = Date.now();
+        const elapsed = now - treeWater.lastTickAt;
+        treeWater.lastTickAt = now;
+        if (elapsed <= 0 || !treeWaterActive()) return;
+        if (treeWater.chances >= TREE_WATER_MAX) { treeWater.progressMs = 0; return; }
+        treeWater.progressMs += elapsed;
+        while (treeWater.progressMs >= TREE_WATER_MS && treeWater.chances < TREE_WATER_MAX) {
+          treeWater.progressMs -= TREE_WATER_MS;
+          treeWater.chances += 1;
+          showToast("💧 獲得 1 次澆水機會（共 " + treeWater.chances + " 次），點房間中央的生命樹澆水");
+        }
+        if (treeWater.chances >= TREE_WATER_MAX) treeWater.progressMs = 0;
+        treeSaveWater();
+      }
+      const treeWaterCountdownMs = () =>
+        treeWater.chances >= TREE_WATER_MAX ? 0 : TREE_WATER_MS - treeWater.progressMs;
+
+      /* ---------- 遊戲狀態（本機鏡像）與 HUD ---------- */
+      let treeState = null;          // 驗證過的 state；null = 尚未啟用／降級
+      let treeAvailable = false;
+      let treeDegradedKind = null;   // "missing" | "invalid" | "preview"
+      let treeDegradedMsgShown = false;
+      let treeBusy = false;          // 自己操作寫入中，防連點
+      let treeLastInteractAt = 0;
+      let treeLastWaterLogAt = 0;    // 澆水公告節流（全房間共用判斷）
+      let treeAnim = null;           // {kind, at, ghost}
+      let treeDrops = [];
+      let treeFruitWobbleAt = 0, treeFruitNextWobble = performance.now() + rand(4000, 9000);
+      const treePillEl = document.getElementById("tree-pill");
+      function treePhaseText() {
+        if (!treeAvailable || !treeState) {
+          return treeDegradedKind ? "🌱 生命樹尚未啟用" : "🌱 生命樹 · 連線中…";
+        }
+        if (treeState.phase === "tree") {
+          const st = treeStageOf(treeState);
+          return (st.key === "seed" ? "🌱" : st.key === "fruitTree" ? "🍎" : "🌳") + " 生命樹 · " + st.label;
+        }
+        if (treeState.phase === "fruit") return "🍎 神奇果實 · 敲敲看";
+        const pet = treeState.pet, sp = treeSpeciesOf(pet);
+        if (!treeIsDaytime(Date.now())) return "🌙 " + sp.name + " 睡覺中";
+        if (Date.now() - pet.lastDrinkAt >= 20 * TREE_MIN) return "💧 " + sp.name + " 口渴了，點牠餵水";
+        return "✨ " + sp.name + " " + "★".repeat(pet.tier) + " " + "❤️".repeat(pet.hp);
+      }
+      function treeRenderHud() {
+        if (!treePillEl) return;
+        const show = unlocked && !(typeof bossMode !== "undefined" && bossMode);
+        treePillEl.hidden = !show;
+        if (!show) return;
+        treeAccrueWater();
+        const cd = treeWaterCountdownMs();
+        const mm = String(Math.floor(cd / TREE_MIN)).padStart(2, "0");
+        const ss = String(Math.floor(cd % TREE_MIN / 1000)).padStart(2, "0");
+        const waterText = treeWater.chances >= TREE_WATER_MAX
+          ? "💧×" + treeWater.chances + "（已滿）"
+          : "💧×" + treeWater.chances + " · " + (treeWaterActive() ? mm + ":" + ss : "連線後累積");
+        treePillEl.textContent = treePhaseText() + "　" + waterText;
+        treePillEl.title = treeAvailable
+          ? "點這裡或房間中央互動：澆水／敲果實／餵妖獸喝水。掛機每 10 分鐘 +1 次澆水機會（上限 5）"
+          : "生命樹尚未啟用；澆水機會照常累積";
+      }
+      function treePlayAnim(kind, ghost) {
+        if (!kind) return;
+        treeAnim = { kind, at: performance.now(), ghost: ghost || null };
+        if (kind === "water") {
+          for (let i = 0; i < 26; i++) {
+            treeDrops.push({
+              x: TREE_X + rand(-0.55, 0.55), y: TREE_Y + rand(-0.55, 0.55),
+              z: rand(95, 135), vz: rand(120, 190), born: performance.now() + rand(0, 350),
+            });
+          }
+          synthSound("water");
+        } else if (kind === "hit") {
+          spawnParticles({ x: TREE_X, y: TREE_Y }, ["✨", "💫"], 5, 62);
+          synthSound("hit");
+        } else if (kind === "collapse") {
+          spawnParticles({ x: TREE_X, y: TREE_Y }, ["✨", "🌟", "🍃"], 14, 80);
+          synthSound("birth");
+        } else if (kind === "birth") {
+          spawnParticles({ x: TREE_X, y: TREE_Y }, ["✨", "🌟", "💖", "🎉"], 18, 55);
+          synthSound("birth");
+        } else if (kind === "depart") {
+          spawnParticles({ x: TREE_X, y: TREE_Y }, ["✨", "🌟"], 14, 45);
+          synthSound("birth");
+        } else if (kind === "drink") {
+          const pos = treePetPos(Date.now());
+          spawnParticles({ x: pos.x, y: pos.y }, ["💧", "💖", "✨"], 8, 58);
+          synthSound("drink");
+        }
+      }
+      function treeAnnounce(events) {
+        for (const ev of events || []) {
+          if (ev && ev.text) addLog(null, cleanText(ev.text, 220), "system");
+          if (ev && ev.kind === "water") treeLastWaterLogAt = Date.now();
+        }
+      }
+      function treeDegrade(kind) {
+        treeAvailable = false;
+        treeState = null;
+        treeDegradedKind = kind;
+        if (!treeDegradedMsgShown && unlocked && !gatePreviewOnly) {
+          treeDegradedMsgShown = true;
+          addLog(null, kind === "invalid"
+            ? "🌱 生命樹資料異常，暫時無法使用；房間中央先放一顆小種子裝飾，聊天不受影響。"
+            : "🌱 生命樹尚未啟用（資料表還沒建立）；房間中央先放一顆小種子裝飾，聊天不受影響。", "system");
+        }
+        treeRenderHud();
+      }
+      function treeApplyResult(res, opts) {
+        opts = opts || {};
+        if (!res.ok) {
+          if (res.errorKind === "missing" || res.errorKind === "invalid") treeDegrade(res.errorKind);
+          else if (opts.toastOnFail) showToast("生命樹同步失敗，請稍後再試一次");
+          return false;
+        }
+        treeAvailable = true;
+        treeDegradedKind = null;
+        treeState = res.state;
+        if (res.changed && res.result) {
+          treeAnnounce(res.result.events);
+          treePlayAnim(res.result.anim, res.result.ghost);
+          if (!opts.silentBroadcast) {
+            Net.broadcast("tree", {
+              events: (res.result.events || []).slice(0, 4),
+              anim: res.result.anim || null,
+              ghost: res.result.ghost || null,
+            });
+          }
+        }
+        treeRenderHud();
+        return true;
+      }
+      async function treeRefresh(settle) {
+        if (!unlocked || gatePreviewOnly || !Net.connected || !Net.client) return;
+        if (typeof bossMode !== "undefined" && bossMode) return;
+        const { row, error } = await treeReadRow(Net.client);
+        if (error) {
+          if (treeIsMissingTable(error)) treeDegrade("missing");
+          return; // 其他錯誤靜默重試，不洗版
+        }
+        if (!row) { // 還沒建列：由任一在線客戶端建立初始種子
+          const res = await treeMutateCore(Net.client, () => ({ changed: false }), { settleOnly: true });
+          treeApplyResult(res);
+          return;
+        }
+        const valid = treeValidState(row.state);
+        if (!valid) {
+          if (row.state == null || (typeof row.state === "object" && !Array.isArray(row.state) &&
+              Object.keys(row.state).length === 0)) {
+            const res = await treeMutateCore(Net.client, () => ({ changed: false }), { settleOnly: true });
+            treeApplyResult(res);
+          } else treeDegrade("invalid");
+          return;
+        }
+        treeAvailable = true;
+        treeDegradedKind = null;
+        treeState = valid;
+        treeRenderHud();
+        if (settle && valid.phase === "pet") {
+          const preview = treeSettleState(treeClone(valid), Date.now());
+          if (preview.changed) {
+            const res = await treeMutateCore(Net.client, () => ({ changed: false }), { settleOnly: true });
+            treeApplyResult(res);
+          }
+        }
+      }
+      /* 輪詢：每 5 秒；PiP 開著用 PiP 計時器避免背景分頁節流。
+         老闆鍵／未解鎖／未連線時不發請求（計時器空轉檢查，恢復自動續跑）。 */
+      let treePollHandle = null, treeHudHandle = null;
+      function treeSetTimer(fn, ms) {
+        const win = pipWindow || window;
+        return { win, id: win.setTimeout(fn, ms) };
+      }
+      function treeClearTimer(handle) {
+        if (handle) { try { handle.win.clearTimeout(handle.id); } catch (e) { /* 視窗已關 */ } }
+      }
+      function treeSchedulePoll(ms) {
+        treeClearTimer(treePollHandle);
+        treePollHandle = treeSetTimer(async () => {
+          treePollHandle = null;
+          const degraded = !treeAvailable && treeDegradedKind === "missing";
+          await treeRefresh(true);
+          treeSchedulePoll(degraded && !treeAvailable ? 30000 : 5000);
+        }, ms == null ? 5000 : ms);
+      }
+      function treeScheduleHudTick() {
+        treeClearTimer(treeHudHandle);
+        treeHudHandle = treeSetTimer(() => {
+          treeHudHandle = null;
+          treeRenderHud();
+          treeScheduleHudTick();
+        }, 1000);
+      }
+      function treeStartLoops(immediate) {
+        if (!treePollHandle) treeSchedulePoll(immediate ? 200 : 5000);
+        else if (immediate) treeSchedulePoll(200);
+        if (!treeHudHandle) treeScheduleHudTick();
+        treeRenderHud();
+      }
+      function treeStopLoops() {
+        treeClearTimer(treePollHandle); treePollHandle = null;
+        treeClearTimer(treeHudHandle); treeHudHandle = null;
+      }
+      /* Broadcast：別人操作後立即重讀＋播放動畫與公告 */
+      function onTreeBroadcast(payload) {
+        if (!unlocked || !payload || typeof payload !== "object") return;
+        const events = Array.isArray(payload.events) ? payload.events.slice(0, 4)
+          .filter((e) => e && typeof e.text === "string")
+          .map((e) => ({ kind: cleanText(e.kind, 12), text: cleanText(e.text, 220) })) : [];
+        treeAnnounce(events);
+        const anim = ["water", "hit", "collapse", "birth", "depart", "drink"].includes(payload.anim)
+          ? payload.anim : null;
+        let ghost = null;
+        if (payload.ghost && treeIsInt(payload.ghost.tier, 1, 5) && treeIsInt(payload.ghost.species, 0, 3)) {
+          ghost = { tier: payload.ghost.tier, species: payload.ghost.species };
+        }
+        treePlayAnim(anim, ghost);
+        treeSchedulePoll(250);
+      }
+
+      /* ---------- 互動：點樹澆水／點果實敲打／點妖獸餵水 ---------- */
+      async function treeInteract() {
+        if (!unlocked || (typeof bossMode !== "undefined" && bossMode)) return;
+        const nowMs = performance.now();
+        if (treeBusy || nowMs - treeLastInteractAt < 250) return;
+        treeLastInteractAt = nowMs;
+        treeAccrueWater();
+        if (gatePreviewOnly || !Net.connected || !Net.client) {
+          showToast("🌱 生命樹尚未啟用（未連線）");
+          return;
+        }
+        if (!treeAvailable || !treeState) {
+          showToast("🌱 生命樹尚未啟用，澆水機會先幫你存著（💧×" + treeWater.chances + "）");
+          treeSchedulePoll(200);
+          return;
+        }
+        const phase = treeState.phase;
+        if (phase === "tree") {
+          if (treeWater.chances <= 0) {
+            const cd = treeWaterCountdownMs();
+            showToast("💧 還沒有澆水機會，再掛機 " +
+              Math.floor(cd / TREE_MIN) + " 分 " + Math.floor(cd % TREE_MIN / 1000) + " 秒就有了");
+            return;
+          }
+          treeBusy = true;
+          try {
+            const logWater = Date.now() - treeLastWaterLogAt > 60000;
+            const res = await treeMutateCore(Net.client, (state) => {
+              if (state.phase !== "tree") return { changed: false, reason: "phase" };
+              const before = treeStageOf(state).key;
+              state.waters += 1;
+              if (state.waters >= state.threshold) {
+                state.phase = "fruit";
+                state.fruitHits = 0;
+                state.fruitNeed = 8 + ((Math.random() * 8) | 0);
+                return { changed: true, anim: "collapse", events: [{ kind: "system",
+                  text: "🌳✨ 生命樹長大了！整棵樹崩解匯聚成一顆大果實落在房間中央…敲敲看，裡面好像有什麼！" }] };
+              }
+              const after = treeStageOf(state);
+              const events = [];
+              if (after.key !== before) {
+                events.push({ kind: "water", text: "🌿 " + player.name + " 澆了水，生命樹長成「" + after.label + "」了！" });
+              } else if (logWater) {
+                events.push({ kind: "water", text: "💧 " + player.name + " 為生命樹澆了水" });
+              }
+              return { changed: true, anim: "water", events };
+            });
+            if (res.ok && res.changed) {
+              treeWater.chances = Math.max(0, treeWater.chances - 1);
+              treeWater.lastTickAt = Date.now();
+              treeSaveWater();
+              if (!res.result.events.length) showToast("💧 澆水成功，生命樹開心地晃了晃");
+            } else if (res.ok && !res.changed) {
+              showToast("生命樹的狀態剛剛改變了，再點一次看看");
+            }
+            treeApplyResult(res, { toastOnFail: true });
+          } finally { treeBusy = false; treeRenderHud(); }
+          return;
+        }
+        if (phase === "fruit") {
+          treeBusy = true;
+          try {
+            const res = await treeMutateCore(Net.client, (state, now) => {
+              if (state.phase !== "fruit") return { changed: false, reason: "phase" };
+              const crackOf = (s) => {
+                const r = s.fruitHits / s.fruitNeed;
+                return r >= 0.9 ? 3 : r >= 0.67 ? 2 : r >= 0.34 ? 1 : 0;
+              };
+              const before = crackOf(state);
+              state.fruitHits += 1;
+              if (state.fruitHits >= state.fruitNeed) {
+                const tier = treeRollTier();
+                const species = (Math.random() * 4) | 0;
+                const daytime = treeIsDaytime(now);
+                state.phase = "pet";
+                state.pet = {
+                  tier, species, hp: 5, bornAt: now, lastDrinkAt: now,
+                  lastHpAt: now, lastSettleAt: now, dayMs: 0,
+                  wakeDate: daytime ? treeDateKey(now) : null,
+                  thirstHits: 0, thirstWarnedFor: null,
+                };
+                const sp = TREE_SPECIES[tier - 1][species];
+                return { changed: true, anim: "birth", events: [{ kind: "system",
+                  text: "🎉 果實破裂了！誕生了 " + "★".repeat(tier) + " " + sp.name + "！大家一起照顧牠，記得每 20 分鐘餵牠喝水 💧" }] };
+              }
+              const after = crackOf(state);
+              const events = after > before
+                ? [{ kind: "system", text: after >= 3
+                    ? "🥚 果實裂痕越來越大了，裡面好像在動…再敲幾下！"
+                    : "🥚 " + player.name + " 敲了敲果實，裂痕變深了！" }]
+                : [];
+              return { changed: true, anim: "hit", events };
+            });
+            if (res.ok && !res.changed) showToast("果實的狀態剛剛改變了，再點一次看看");
+            treeApplyResult(res, { toastOnFail: true });
+          } finally { treeBusy = false; treeRenderHud(); }
+          return;
+        }
+        // pet：口渴才餵水寫入；不渴就摸摸牠（免費、不耗澆水機會）
+        const pet = treeState.pet, sp = treeSpeciesOf(pet);
+        if (!treeIsDaytime(Date.now())) {
+          showToast("🌙 " + sp.name + " 睡著了，早上 9 點會醒來，別吵牠");
+          return;
+        }
+        if (Date.now() - pet.lastDrinkAt < 20 * TREE_MIN) {
+          const pos = treePetPos(Date.now());
+          spawnParticles({ x: pos.x, y: pos.y }, ["💖", "✨"], 6, 58);
+          synthSound("drink");
+          showToast("✨ " + sp.name + " " + "★".repeat(pet.tier) + " 開心地蹭了蹭你（" + "❤️".repeat(pet.hp) + "）");
+          return;
+        }
+        treeBusy = true;
+        try {
+          const res = await treeMutateCore(Net.client, (state, now) => {
+            if (state.phase !== "pet" || !state.pet) return { changed: false, reason: "phase" };
+            if (!treeIsDaytime(now)) return { changed: false, reason: "sleep" };
+            if (now - state.pet.lastDrinkAt < 20 * TREE_MIN) return { changed: false, reason: "notThirsty" };
+            state.pet.lastDrinkAt = now;
+            state.pet.thirstHits = 0;
+            state.pet.thirstWarnedFor = null;
+            return { changed: true, anim: "drink", events: [{ kind: "system",
+              text: "💧 " + player.name + " 餵 " + treeSpeciesOf(state.pet).name + " 喝了水，牠開心極了！" }] };
+          });
+          if (res.ok && !res.changed) {
+            showToast(res.result && res.result.reason === "sleep"
+              ? "🌙 妖獸睡著了，別吵牠" : "妖獸剛剛喝過水了，不渴囉");
+          }
+          treeApplyResult(res, { toastOnFail: true });
+        } finally { treeBusy = false; treeRenderHud(); }
+      }
+      if (treePillEl) treePillEl.addEventListener("click", () => treeInteract());
+
+      /* ---------- 生命週期掛鉤 ---------- */
+      function treeOnUnlock() {
+        treeWater.lastTickAt = Date.now(); // 解鎖前不累積
+        treeStartLoops(true);
+      }
+      function treeOnLock() {
+        treeAccrueWater();
+        treeStopLoops();
+        if (treePillEl) treePillEl.hidden = true;
+      }
+      function treeOnBoss(on) {
+        if (on) {
+          treeAccrueWater();
+          if (treePillEl) treePillEl.hidden = true;
+        } else if (unlocked) {
+          treeAccrueWater(); // 老闆鍵期間仍在房間掛機，照常累積
+          treeStartLoops(true);
+        }
+      }
+      function treeOnNetStatus(state) {
+        // 連線狀態變化時先結算累積，再以新狀態重新起算，避免斷線期間誤計
+        treeAccrueWater();
+        treeWater.lastTickAt = Date.now();
+        if (state === "online" && unlocked) treeStartLoops(true);
+        treeRenderHud();
+      }
+      function treeLeaveClear() {
+        treeStopLoops();
+        treeWater = { chances: 0, progressMs: 0, lastTickAt: Date.now() };
+        try { sessionStorage.removeItem(TREE_WATER_KEY); } catch (e) { /* 忽略 */ }
+        treeState = null;
+        treeAvailable = false;
+        treeDegradedKind = null;
+        treeDegradedMsgShown = false;
+        treeAnim = null;
+        treeDrops = [];
+        if (treePillEl) treePillEl.hidden = true;
+      }
+
+      /* ---------- 妖獸漫步位置（依 bornAt＋時間決定性推算，全房間同步） ---------- */
+      function treeHash(n) {
+        const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+        return v - Math.floor(v);
+      }
+      function treePetPos(now) {
+        if (!treeState || treeState.phase !== "pet" || !treeState.pet) {
+          return { x: TREE_X, y: TREE_Y + 0.85, moving: false, flip: 1 };
+        }
+        if (!treeIsDaytime(now)) {
+          return { x: TREE_X, y: TREE_Y + 0.85, moving: false, flip: 1, sleeping: true };
+        }
+        const pet = treeState.pet;
+        const slotMs = 9000;
+        const elapsed = Math.max(0, now - pet.bornAt);
+        const slot = Math.floor(elapsed / slotMs);
+        const u = (elapsed % slotMs) / slotMs;
+        const pointAt = (s) => {
+          const ang = treeHash(pet.bornAt / 1000 + s * 1.37) * Math.PI * 2;
+          const rad = 1.5 + treeHash(pet.bornAt / 997 + s * 2.11) * 1.9;
+          return {
+            x: clamp(TREE_X + Math.cos(ang) * rad, 1.1, GRID - 1.1),
+            y: clamp(TREE_Y + Math.sin(ang) * rad * 0.82, 4.55, GRID - 1.0), // 地毯／茶几以南的空地
+          };
+        };
+        const a = pointAt(slot), b = pointAt(slot + 1);
+        const moveU = clamp(u / 0.55, 0, 1);
+        const ease = moveU * moveU * (3 - 2 * moveU);
+        let x = a.x + (b.x - a.x) * ease;
+        let y = a.y + (b.y - a.y) * ease;
+        // 繞開樹幹／中央土堆
+        const dx = x - TREE_X, dy = y - TREE_Y, dist = Math.hypot(dx, dy);
+        if (dist < 1.05 && dist > 0.001) {
+          x = TREE_X + dx / dist * 1.05;
+          y = TREE_Y + dy / dist * 1.05;
+        }
+        const moving = moveU > 0 && moveU < 1;
+        return { x, y, moving, flip: (b.x - b.y) >= (a.x - a.y) ? 1 : -1 };
+      }
+
+      /* ---------- 繪製：土堆／五階段樹／大果實／妖獸 ---------- */
+      function treeDrawSoil(px, py, s) {
+        ellipse(px, py + 3, 46 * s, 17 * s, "rgba(60,35,15,0.28)");
+        ellipse(px, py, 42 * s, 15.5 * s, "#6e4a2f");
+        ellipse(px, py - 2.5 * s, 36 * s, 13 * s, "#7d5638");
+        ellipse(px, py - 4 * s, 27 * s, 9.5 * s, "#8a623f");
+        const r = rng(1234);
+        for (let i = 0; i < 9; i++) {
+          const a = i / 9 * Math.PI * 2 + r() * 0.3;
+          ellipse(px + Math.cos(a) * 40 * s, py + Math.sin(a) * 14.5 * s,
+            (4.5 + r() * 2.5) * s, (3 + r() * 1.6) * s, i % 2 ? "#9db8b0" : "#7d968e");
+        }
+        for (let i = 0; i < 7; i++) {
+          ellipse(px + (r() - 0.5) * 52 * s, py - 3 * s + (r() - 0.5) * 13 * s,
+            2.2 * s, 1.4 * s, "rgba(255,233,191,0.35)");
+        }
+      }
+      function treeDrawGlow(px, py, radius, color) {
+        const g = ctx.createRadialGradient(px, py, 4, px, py, radius);
+        g.addColorStop(0, color);
+        g.addColorStop(1, "rgba(255,240,200,0)");
+        ctx.fillStyle = g;
+        ctx.fillRect(px - radius, py - radius, radius * 2, radius * 2);
+      }
+      function treeDrawTree(t, stageKey, ratio, scale, alpha) {
+        const [px, py] = iso(TREE_X, TREE_Y);
+        ctx.save();
+        ctx.globalAlpha = alpha == null ? 1 : alpha;
+        ctx.translate(px, py);
+        ctx.scale(scale, scale);
+        ctx.translate(-px, -py);
+        const waterShake = treeAnim && treeAnim.kind === "water"
+          ? Math.sin((performance.now() - treeAnim.at) / 55) * Math.max(0, 1 - (performance.now() - treeAnim.at) / 900) * 0.035 : 0;
+        const sway = Math.sin(t * 1.15) * 0.012 + waterShake;
+        treeDrawGlow(px, py - 55, 105, "rgba(190,255,205,0.20)");
+        treeDrawSoil(px, py, 1);
+        if (stageKey === "seed") {
+          // 種子：土堆＋嫩芽＋微光
+          capsule(px, py - 5, px + sway * 60, py - 22, 3.4, "#4e9a5e");
+          ellipse(px - 8, py - 24, 9, 5, "#57a05e", -0.55);
+          ellipse(px + 8, py - 27, 9.5, 5.2, "#6fbc72", 0.55);
+          ellipse(px, py - 31, 4.6, 7, "#8fd694", sway * 4);
+          const tw = 0.5 + 0.5 * Math.sin(t * 2.6);
+          ctx.globalAlpha *= 0.45 + tw * 0.55;
+          ellipse(px + 16, py - 38 - tw * 5, 2.2, 2.2, "#fff3c4");
+          ellipse(px - 19, py - 30 - (1 - tw) * 5, 1.8, 1.8, "#d8ffd8");
+          ctx.restore();
+          return;
+        }
+        const grow = stageKey === "sprout" ? 0.34 + ratio * 0.5
+          : stageKey === "young" ? 0.58 + ratio * 0.42
+          : stageKey === "adult" ? 0.86 + ratio * 0.24 : 1.04 + ratio * 0.14;
+        const trunkH = 34 + grow * 74;
+        const canopyR = 17 + grow * 34;
+        const topX = px + sway * trunkH * 1.6, topY = py - trunkH;
+        // 樹幹（帶根部與樹紋）
+        ctx.fillStyle = "#7a5233";
+        ctx.beginPath();
+        ctx.moveTo(px - 5 - grow * 4, py - 2);
+        ctx.quadraticCurveTo(px - 3.4, py - trunkH * 0.55, topX - 3.2, topY + canopyR * 0.42);
+        ctx.lineTo(topX + 3.2, topY + canopyR * 0.42);
+        ctx.quadraticCurveTo(px + 3.4, py - trunkH * 0.55, px + 5 + grow * 4, py - 2);
+        ctx.quadraticCurveTo(px, py + 3, px - 5 - grow * 4, py - 2);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = "rgba(70,42,20,0.45)"; ctx.lineWidth = 1.6; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(px - 2, py - 8);
+        ctx.quadraticCurveTo(px - 1 + sway * 30, py - trunkH * 0.5, topX - 1, topY + canopyR * 0.5); ctx.stroke();
+        // 分枝
+        if (grow > 0.5) {
+          capsule(px + sway * 40, py - trunkH * 0.62, topX - canopyR * 0.62, topY + canopyR * 0.34, 4.6, "#7a5233");
+          capsule(px + sway * 40, py - trunkH * 0.68, topX + canopyR * 0.66, topY + canopyR * 0.28, 4.6, "#845a38");
+        }
+        // 樹冠：多層葉團（夜晚客廳的柔光綠）
+        const blobs = [
+          [0, 0, 1, "#3f7d4e"], [-0.58, 0.24, 0.72, "#35704a"], [0.58, 0.22, 0.74, "#478a55"],
+          [-0.3, -0.34, 0.78, "#4e9a5e"], [0.34, -0.36, 0.8, "#57a05e"], [0, -0.55, 0.72, "#6fbc72"],
+          [-0.72, -0.05, 0.52, "#2f663c"], [0.74, -0.02, 0.54, "#3f7d4e"],
+        ];
+        for (const [ox, oy, rr2, color] of blobs) {
+          const bx = topX + ox * canopyR + Math.sin(t * 1.3 + ox * 5) * 1.1;
+          const by = topY + oy * canopyR * 0.82;
+          ellipse(bx, by, canopyR * rr2, canopyR * rr2 * 0.84, color);
+          ellipse(bx - canopyR * rr2 * 0.28, by - canopyR * rr2 * 0.3,
+            canopyR * rr2 * 0.42, canopyR * rr2 * 0.3, "rgba(255,255,240,0.13)");
+        }
+        // 葉間光點（螢火蟲般）
+        const r = rng(777);
+        for (let i = 0; i < 8; i++) {
+          const a = r() * Math.PI * 2, d = canopyR * (0.35 + r() * 0.75);
+          const tw = 0.5 + 0.5 * Math.sin(t * 2.2 + i * 1.9);
+          ctx.globalAlpha = (alpha == null ? 1 : alpha) * (0.25 + tw * 0.65);
+          ellipse(topX + Math.cos(a) * d, topY + Math.sin(a) * d * 0.72, 1.9, 1.9, "#fff3c4");
+        }
+        ctx.globalAlpha = alpha == null ? 1 : alpha;
+        // 果實樹：紅果點綴
+        if (stageKey === "fruitTree") {
+          const fr = rng(555);
+          for (let i = 0; i < 11; i++) {
+            const a = fr() * Math.PI * 2, d = canopyR * (0.3 + fr() * 0.78);
+            const fx = topX + Math.cos(a) * d, fy = topY + Math.sin(a) * d * 0.74 + 4;
+            ellipse(fx, fy, 5.4, 6.2, i % 3 ? "#d94f4f" : "#e8a13a");
+            ellipse(fx - 1.8, fy - 2.2, 1.7, 2.2, "rgba(255,255,255,0.65)");
+          }
+        }
+        ctx.restore();
+      }
+      function treeDrawFruit(t, scale, alpha) {
+        const [px, py] = iso(TREE_X, TREE_Y);
+        const now = performance.now();
+        if (now >= treeFruitNextWobble) {
+          treeFruitWobbleAt = now;
+          treeFruitNextWobble = now + rand(4000, 9000);
+        }
+        const wobbleAge = (now - treeFruitWobbleAt) / 750;
+        const wobble = wobbleAge < 1 ? Math.sin(wobbleAge * Math.PI * 5) * (1 - wobbleAge) * 0.09 : 0;
+        const hitAge = treeAnim && treeAnim.kind === "hit" ? (now - treeAnim.at) / 450 : 9;
+        const hitShake = hitAge < 1 ? Math.sin(hitAge * Math.PI * 6) * (1 - hitAge) * 0.13 : 0;
+        ctx.save();
+        ctx.globalAlpha = alpha == null ? 1 : alpha;
+        treeDrawGlow(px, py - 42, 92, "rgba(255,205,160,0.26)");
+        treeDrawSoil(px, py, 1);
+        ctx.translate(px, py - 4);
+        ctx.rotate(wobble + hitShake);
+        ctx.scale(scale, scale);
+        const squash = 1 + Math.sin(t * 2.1) * 0.012 + (hitAge < 1 ? Math.sin(hitAge * Math.PI) * 0.05 : 0);
+        ctx.scale(2 - squash > 1.06 ? 1 : 1 / squash, squash);
+        // 大果實本體（桃紅漸層＋高光）
+        const g = ctx.createRadialGradient(-14, -62, 8, 0, -40, 58);
+        g.addColorStop(0, "#ffb3a0"); g.addColorStop(0.45, "#f2785c"); g.addColorStop(1, "#c94a4a");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.moveTo(0, -86);
+        ctx.bezierCurveTo(34, -92, 46, -62, 42, -36);
+        ctx.bezierCurveTo(38, -10, 20, 2, 0, 2);
+        ctx.bezierCurveTo(-20, 2, -38, -10, -42, -36);
+        ctx.bezierCurveTo(-46, -62, -34, -92, 0, -86);
+        ctx.closePath(); ctx.fill();
+        ellipse(-16, -64, 10, 16, "rgba(255,255,255,0.38)", -0.4);
+        // 果柄與葉子
+        capsule(0, -84, 4, -98, 5, "#7a5233");
+        ellipse(17, -96, 15, 7, "#57a05e", -0.45);
+        ellipse(15, -98, 9, 4, "#6fbc72", -0.45);
+        // 裂痕依敲打進度加深（不顯示數字）
+        if (treeState && treeState.phase === "fruit") {
+          const ratio = treeState.fruitHits / treeState.fruitNeed;
+          const cracks = ratio >= 0.9 ? 4 : ratio >= 0.67 ? 3 : ratio >= 0.34 ? 2 : ratio > 0 ? 1 : 0;
+          ctx.strokeStyle = "rgba(90,30,25,0.75)"; ctx.lineWidth = 2.1; ctx.lineCap = "round";
+          const paths = [
+            [[-6, -78], [2, -62], [-4, -48], [4, -34]],
+            [[14, -72], [8, -56], [16, -42], [10, -26]],
+            [[-20, -60], [-12, -46], [-19, -32]],
+            [[24, -52], [17, -38], [23, -24]],
+          ];
+          for (let i = 0; i < cracks; i++) {
+            ctx.beginPath();
+            paths[i].forEach(([x, y], j) => j ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+            ctx.stroke();
+          }
+          if (ratio >= 0.67) { // 裂縫透光
+            ctx.strokeStyle = "rgba(255,240,190," + (0.35 + 0.3 * Math.sin(t * 5)) + ")";
+            ctx.lineWidth = 3.4;
+            ctx.beginPath(); ctx.moveTo(-6, -78); ctx.lineTo(2, -62); ctx.lineTo(-4, -48); ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+      function treeDrawPet(t, pos, tier, speciesIdx, scale, alpha, sleeping) {
+        const sp = TREE_SPECIES[tier - 1][speciesIdx];
+        const [px, py] = iso(pos.x, pos.y);
+        const hop = pos.moving ? Math.abs(Math.sin(t * 7.5)) * 5 : Math.sin(t * 2.2) * 1.2;
+        const size = (0.92 + tier * 0.07) * scale;
+        ctx.save();
+        ctx.globalAlpha = alpha == null ? 1 : alpha;
+        if (sleeping) { // 睡墊
+          ellipse(px, py + 3, 38, 13, "#357068");
+          ellipse(px, py + 1, 31, 10.5, "#3d7d72");
+        }
+        ellipse(px, py + 3, 24 * size, 8 * size, "rgba(60,35,15,0.26)");
+        if (tier >= 4) treeDrawGlow(px, py - 34 * size, 62 * size, "rgba(255,240,200,0.22)");
+        ctx.translate(px, py - hop);
+        ctx.scale(size * (pos.flip || 1), size);
+        const breathe = sleeping ? Math.sin(t * 1.7) * 0.03 : Math.sin(t * 2.6) * 0.015;
+        ctx.scale(1 + breathe, 1 - breathe);
+        // 尾巴（身體後）
+        ctx.lineCap = "round";
+        if (sp.tail === "ball" || sp.tail === "fluff") {
+          ellipse(24, -16, sp.tail === "fluff" ? 13 : 9, sp.tail === "fluff" ? 11 : 8, shade(sp.body, 0.22));
+        } else if (sp.tail === "curl") {
+          ctx.strokeStyle = shade(sp.body, -0.08); ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.moveTo(20, -14);
+          ctx.quadraticCurveTo(36, -20, 32 + Math.sin(t * 3) * 3, -32); ctx.stroke();
+        } else if (sp.tail === "leaf" || sp.tail === "fin") {
+          ellipse(29, -18, 13, 6.5, shade(sp.body, -0.12), -0.6);
+          ellipse(29, -10, 11, 5.5, shade(sp.body, 0.1), 0.35);
+        } else if (sp.tail === "star" || sp.tail === "bolt") {
+          ctx.strokeStyle = shade(sp.body, -0.15); ctx.lineWidth = 5;
+          ctx.beginPath(); ctx.moveTo(20, -14); ctx.lineTo(32, -24); ctx.lineTo(27, -24); ctx.lineTo(37, -36); ctx.stroke();
+          ctx.font = "15px 'PingFang TC','Microsoft JhengHei',sans-serif";
+          ctx.textAlign = "center"; ctx.fillText(sp.tail === "star" ? "⭐" : "⚡", 38, -38);
+        } else if (sp.tail === "flame") {
+          ellipse(29, -20 + Math.sin(t * 6) * 2, 8, 14, "#f29a4e", 0.4);
+          ellipse(29, -18 + Math.sin(t * 6 + 1) * 2, 4.6, 9, "#f8c84e", 0.4);
+        } else if (sp.tail === "rainbow") {
+          ["#e88a8a", "#f2c14e", "#7ba05b", "#7fb8d8"].forEach((c, i) => {
+            ctx.strokeStyle = c; ctx.lineWidth = 4;
+            ctx.beginPath(); ctx.moveTo(19, -12 - i * 3);
+            ctx.quadraticCurveTo(38, -16 - i * 4, 40, -30 - i * 3 + Math.sin(t * 3 + i) * 2); ctx.stroke();
+          });
+        }
+        // 翅膀
+        if (sp.wing) {
+          const flap = sleeping ? 0.08 : Math.sin(t * (pos.moving ? 13 : 5)) * 0.35;
+          ctx.save(); ctx.translate(-14, -34); ctx.rotate(-0.5 - flap);
+          ellipse(-13, 0, 17, 8, "rgba(220,240,255,0.82)", -0.25); ctx.restore();
+          ctx.save(); ctx.translate(14, -34); ctx.rotate(0.5 + flap);
+          ellipse(13, 0, 17, 8, "rgba(220,240,255,0.72)", 0.25); ctx.restore();
+        }
+        // 腳
+        ellipse(-11, -2, 9, 5, shade(sp.body, -0.18));
+        ellipse(11, -2, 9, 5, shade(sp.body, -0.18));
+        // 身體
+        ellipse(0, -27, 25, 24, sp.body);
+        ellipse(0, -18, 15.5, 13.5, sp.belly);
+        // 花紋
+        if (sp.pattern === "spots") {
+          ellipse(-16, -38, 5, 4, shade(sp.body, -0.22));
+          ellipse(17, -30, 4.2, 3.4, shade(sp.body, -0.22));
+          ellipse(12, -44, 3.4, 2.8, shade(sp.body, 0.25));
+        } else if (sp.pattern === "stripes") {
+          ctx.strokeStyle = shade(sp.body, -0.25); ctx.lineWidth = 3.4;
+          for (let i = 0; i < 3; i++) {
+            ctx.beginPath(); ctx.moveTo(-20 + i * 4, -42 + i * 7);
+            ctx.quadraticCurveTo(-12, -38 + i * 7, -19 + i * 4, -32 + i * 7); ctx.stroke();
+          }
+        } else if (sp.pattern === "stars" || sp.pattern === "bubbles") {
+          ctx.font = "10px 'PingFang TC','Microsoft JhengHei',sans-serif";
+          ctx.textAlign = "center";
+          ctx.globalAlpha = (alpha == null ? 1 : alpha) * 0.85;
+          ctx.fillText(sp.pattern === "stars" ? "✦" : "○", -15, -40);
+          ctx.fillText(sp.pattern === "stars" ? "✦" : "○", 16, -34);
+          ctx.fillText(sp.pattern === "stars" ? "✦" : "○", 10, -47);
+          ctx.globalAlpha = alpha == null ? 1 : alpha;
+        }
+        // 手
+        const armSwing = pos.moving ? Math.sin(t * 7.5) * 5 : Math.sin(t * 2.4) * 2;
+        ellipse(-24, -24 + armSwing * 0.4, 6.5, 10, shade(sp.body, -0.1), 0.35);
+        ellipse(24, -24 - armSwing * 0.4, 6.5, 10, shade(sp.body, -0.1), -0.35);
+        // 耳朵
+        if (sp.ear === "round") {
+          ellipse(-16, -49, 8.5, 8.5, sp.body); ellipse(16, -49, 8.5, 8.5, sp.body);
+          ellipse(-16, -49, 4.4, 4.4, "#f6c9c0"); ellipse(16, -49, 4.4, 4.4, "#f6c9c0");
+        } else if (sp.ear === "point" || sp.ear === "flame") {
+          for (const s of [-1, 1]) {
+            ctx.fillStyle = sp.ear === "flame" ? "#f29a4e" : sp.body;
+            ctx.beginPath();
+            ctx.moveTo(s * 10, -46); ctx.lineTo(s * 19, -66 - (sp.ear === "flame" ? Math.sin(t * 6 + s) * 3 : 0));
+            ctx.lineTo(s * 23, -42); ctx.closePath(); ctx.fill();
+            ctx.fillStyle = "#f6c9c0";
+            ctx.beginPath(); ctx.moveTo(s * 14, -47); ctx.lineTo(s * 18, -58); ctx.lineTo(s * 20, -45); ctx.closePath(); ctx.fill();
+          }
+        } else if (sp.ear === "long") {
+          ellipse(-15, -62, 6.5, 17, sp.body, -0.22); ellipse(15, -62, 6.5, 17, sp.body, 0.22);
+          ellipse(-15, -62, 3.2, 11, "#f6c9c0", -0.22); ellipse(15, -62, 3.2, 11, "#f6c9c0", 0.22);
+        } else if (sp.ear === "leaf") {
+          ellipse(-11, -56, 11, 5.5, "#57a05e", -0.6);
+          ellipse(11, -58, 12, 6, "#6fbc72", 0.6);
+          capsule(0, -50, 0, -58, 3, "#4e9a5e");
+        } else if (sp.ear === "fin") {
+          ellipse(-24, -40, 11, 6, shade(sp.body, 0.18), -0.7);
+          ellipse(24, -40, 11, 6, shade(sp.body, 0.18), 0.7);
+        }
+        // 角／冠
+        if (sp.horn === "moon" || sp.crown === "moon") {
+          ctx.font = "19px 'PingFang TC','Microsoft JhengHei',sans-serif";
+          ctx.textAlign = "center"; ctx.fillText("🌙", 0, -58);
+        } else if (sp.horn === "star") {
+          ctx.font = "18px 'PingFang TC','Microsoft JhengHei',sans-serif";
+          ctx.textAlign = "center"; ctx.fillText("⭐", 0, -58);
+        } else if (sp.horn === "bolt") {
+          ctx.font = "17px 'PingFang TC','Microsoft JhengHei',sans-serif";
+          ctx.textAlign = "center"; ctx.fillText("⚡", 0, -58);
+        } else if (sp.horn === "crystal" || sp.crown === "crystal") {
+          ctx.fillStyle = "#a8e0f0";
+          ctx.beginPath(); ctx.moveTo(0, -70); ctx.lineTo(7, -52); ctx.lineTo(-7, -52); ctx.closePath(); ctx.fill();
+          ctx.fillStyle = "rgba(255,255,255,0.65)";
+          ctx.beginPath(); ctx.moveTo(0, -70); ctx.lineTo(3.4, -52); ctx.lineTo(-1, -52); ctx.closePath(); ctx.fill();
+        } else if (sp.horn === "antler") {
+          ctx.strokeStyle = "#8a623f"; ctx.lineWidth = 3.4; ctx.lineCap = "round";
+          for (const s of [-1, 1]) {
+            ctx.beginPath(); ctx.moveTo(s * 9, -50); ctx.lineTo(s * 16, -66);
+            ctx.moveTo(s * 13, -59); ctx.lineTo(s * 20, -62);
+            ctx.moveTo(s * 15, -63); ctx.lineTo(s * 15, -71); ctx.stroke();
+          }
+        } else if (sp.crown === "flower") {
+          ctx.font = "16px 'PingFang TC','Microsoft JhengHei',sans-serif";
+          ctx.textAlign = "center";
+          ctx.fillText("🌸", -9, -54); ctx.fillText("🌼", 8, -56);
+        }
+        // 臉：眼睛（眨眼／睡覺閉眼）、嘴、腮紅
+        const blink = !sleeping && (t * 0.45 + tier) % 3.4 < 0.09;
+        ctx.strokeStyle = "#3a2e28"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+        for (const s of [-1, 1]) {
+          if (sleeping || blink) {
+            ctx.beginPath(); ctx.arc(s * 9, -36, 3.6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+          } else {
+            ellipse(s * 9, -37, 3.4, 4.6, "#3a2e28");
+            ellipse(s * 9 - 1.1, -38.6, 1.2, 1.7, "#ffffff");
+          }
+        }
+        if (sleeping) {
+          ellipse(0, -28, 3, 3.8, "#8a5a4e");
+        } else {
+          ctx.beginPath(); ctx.arc(0, -31, 4.6, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+        }
+        ellipse(-17, -29, 5.2, 3.4, "rgba(244,150,160,0.65)");
+        ellipse(17, -29, 5.2, 3.4, "rgba(244,150,160,0.65)");
+        ctx.restore();
+        // 睡眠 Zzz（不受 flip 影響）
+        if (sleeping) {
+          ctx.save();
+          ctx.globalAlpha = alpha == null ? 1 : alpha;
+          ctx.fillStyle = "rgba(240,248,245,0.9)";
+          for (let i = 0; i < 3; i++) {
+            const ph = (t * 0.4 + i / 3) % 1;
+            ctx.globalAlpha = (alpha == null ? 1 : alpha) * Math.sin(ph * Math.PI) * 0.9;
+            ctx.font = "900 " + (11 + ph * 9) + "px 'PingFang TC','Microsoft JhengHei',sans-serif";
+            ctx.fillText("Z", px + 18 + ph * 13, py - 58 - ph * 24);
+          }
+          ctx.restore();
+        }
+      }
+      function treeDrawDrops() {
+        const now = performance.now();
+        treeDrops = treeDrops.filter((d) => now - d.born < 950);
+        for (const d of treeDrops) {
+          const age = (now - d.born) / 1000;
+          if (age < 0) continue;
+          const z = d.z - d.vz * age;
+          if (z < 4) continue;
+          const [sx, sy] = iso(d.x, d.y, z);
+          ctx.globalAlpha = clamp(1 - age, 0, 1) * 0.9;
+          ellipse(sx, sy, 2.4, 4.2, "#8fd0f0");
+          ellipse(sx - 0.8, sy - 1.4, 0.9, 1.6, "rgba(255,255,255,0.85)");
+        }
+        ctx.globalAlpha = 1;
+      }
+      function treeGameEntity() {
+        const petPos = treeAvailable && treeState && treeState.phase === "pet"
+          ? treePetPos(Date.now()) : null;
+        return { depth: petPos ? petPos.x + petPos.y : TREE_X + TREE_Y, draw(t) {
+          const now = performance.now();
+          const animAge = treeAnim ? now - treeAnim.at : 99999;
+          if (treeAnim && animAge > 2200) treeAnim = null;
+          if (!treeAvailable || !treeState) {
+            treeDrawTree(t, "seed", 0, 0.92, 0.96); // 降級裝飾小種子
+            treeDrawDrops();
+            return;
+          }
+          if (treeAnim && treeAnim.kind === "depart" && animAge < 1800 && treeAnim.ghost) {
+            // 離開：妖獸化光上升淡出，新種子同時冒出
+            const u = animAge / 1800;
+            treeDrawTree(t, "seed", 0, 0.5 + u * 0.5, u);
+            const pos = { x: TREE_X, y: TREE_Y + 0.85 - u * 0.4, moving: false, flip: 1 };
+            ctx.save();
+            ctx.translate(0, -u * 46);
+            treeDrawPet(t, pos, treeAnim.ghost.tier, treeAnim.ghost.species, 1, 1 - u, false);
+            ctx.restore();
+            treeDrawDrops();
+            return;
+          }
+          if (treeState.phase === "tree") {
+            const st = treeStageOf(treeState);
+            treeDrawTree(t, st.key, st.ratio, 1, 1);
+          } else if (treeState.phase === "fruit") {
+            if (treeAnim && treeAnim.kind === "collapse" && animAge < 1700) {
+              const u = animAge / 1700;
+              if (u < 0.55) { // 樹縮小、光點匯聚
+                treeDrawTree(t, "fruitTree", 1, 1 - u * 1.15, 1 - u * 0.9);
+                const [px, py] = iso(TREE_X, TREE_Y);
+                for (let i = 0; i < 12; i++) {
+                  const a = i / 12 * Math.PI * 2 + t * 2.4;
+                  const d = (1 - u / 0.55) * 74 + 8;
+                  ellipse(px + Math.cos(a) * d, py - 46 + Math.sin(a) * d * 0.62, 3, 3, "#fff3c4");
+                }
+              } else { // 大果實彈出落地
+                const v = (u - 0.55) / 0.45;
+                const pop = 1 + Math.sin(v * Math.PI) * 0.16 * (1 - v);
+                treeDrawFruit(t, (0.35 + v * 0.65) * pop, Math.min(1, v * 2.4));
+              }
+            } else {
+              treeDrawFruit(t, 1, 1);
+            }
+          } else {
+            const pet = treeState.pet;
+            const pos = treePetPos(Date.now());
+            // 中央土堆保留（妖獸期間不種樹）
+            const [px, py] = iso(TREE_X, TREE_Y);
+            treeDrawSoil(px, py, 0.82);
+            let scale = 1;
+            if (treeAnim && treeAnim.kind === "birth" && animAge < 1100) {
+              const u = animAge / 1100;
+              scale = u < 0.3 ? 0.3 + u : 1 + Math.sin((u - 0.3) / 0.7 * Math.PI) * 0.14 * (1 - u);
+              if (u < 0.35) treeDrawFruit(t, 1 - u * 1.6, 1 - u * 2.2);
+            }
+            const drinkBounce = treeAnim && treeAnim.kind === "drink" && animAge < 800
+              ? 1 + Math.sin(animAge / 800 * Math.PI * 3) * 0.06 : 1;
+            // 妖獸深度與土堆同實體：漫步到土堆後方時仍畫在土堆上，視覺可接受
+            treeDrawPet(t, pos, pet.tier, pet.species, scale * drinkBounce, 1, !!pos.sleeping);
+          }
+          treeDrawDrops();
+        }};
+      }
+      /* 頭頂標籤（螢幕座標）：階段／果實提示／妖獸名字＋星級＋愛心＋口渴 */
+      function drawTreeOverlay(t) {
+        if (!unlocked || (typeof bossMode !== "undefined" && bossMode)) return;
+        if (!treeAvailable || !treeState) return;
+        let sx, sy, text;
+        if (treeState.phase === "pet") {
+          const pet = treeState.pet, sp = treeSpeciesOf(pet);
+          const pos = treePetPos(Date.now());
+          [sx, sy] = toScreen(pos.x, pos.y, 86);
+          const thirsty = treeIsDaytime(Date.now()) && Date.now() - pet.lastDrinkAt >= 20 * TREE_MIN;
+          text = sp.name + " " + "★".repeat(pet.tier) + " " +
+            "❤️".repeat(pet.hp) + "🤍".repeat(5 - pet.hp) +
+            (pos.sleeping ? " 💤" : thirsty ? " 💧口渴" : "");
+        } else if (treeState.phase === "fruit") {
+          [sx, sy] = toScreen(TREE_X, TREE_Y, 118);
+          text = "🍎 神奇果實 · 敲敲看";
+        } else {
+          const st = treeStageOf(treeState);
+          [sx, sy] = toScreen(TREE_X, TREE_Y, st.key === "seed" ? 52 : 138);
+          text = (st.key === "seed" ? "🌱" : st.key === "fruitTree" ? "🍎" : "🌳") +
+            " 生命樹 · " + st.label;
+        }
+        ctx.font = "700 12px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
+        const w = ctx.measureText(text).width + 22;
+        const bx = clamp(sx - w / 2, 6, Math.max(6, viewW - w - 6));
+        const by = Math.max(52, sy - 12 + Math.sin(t * 2) * 1.2);
+        ctx.fillStyle = "rgba(10,36,33,0.68)";
+        rr(bx, by, w, 22, 11); ctx.fill();
+        ctx.strokeStyle = "rgba(255,233,191,0.4)"; ctx.lineWidth = 1;
+        rr(bx, by, w, 22, 11); ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(text, bx + w / 2, by + 11.5);
+      }
+      function treeHit(px, py) {
+        if (!unlocked || (typeof bossMode !== "undefined" && bossMode)) return false;
+        const k = Math.max(scaleK, 0.55);
+        let cx, cy, rx, ry;
+        if (treeAvailable && treeState && treeState.phase === "pet") {
+          const pos = treePetPos(Date.now());
+          [cx, cy] = toScreen(pos.x, pos.y, 34);
+          rx = 46 * k; ry = 52 * k;
+        } else if (treeAvailable && treeState && treeState.phase === "fruit") {
+          [cx, cy] = toScreen(TREE_X, TREE_Y, 46);
+          rx = 54 * k; ry = 62 * k;
+        } else {
+          [cx, cy] = toScreen(TREE_X, TREE_Y, 52);
+          rx = 58 * k; ry = 72 * k;
+        }
+        const dx = (px - cx) / rx, dy = (py - cy) / ry;
+        return dx * dx + dy * dy <= 1;
+      }
+
+
       /* ---------- 小人物 ---------- */
       function makeChar(opts) {
         return Object.assign({
@@ -3113,7 +4333,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
         // 家具 + 人物依深度排序繪製（遮擋正確）；
         // 被拎著的人在最上層，站在家具上的人壓過該家具
-        const entities = furniture.concat(characters.map(c => ({
+        const entities = furniture.concat([treeGameEntity()], characters.map(c => ({
           depth: c.dragged ? 999 : c.x + c.y + (c.z > 4 ? 3 : 0),
           draw: (tt) => drawChar(c, tt),
         })));
@@ -3125,6 +4345,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         for (const c of sorted) drawNameTag(c);
         for (const c of sorted) drawStatusBadge(c, t);
         for (const c of sorted) drawStink(c, t);
+        drawTreeOverlay(t);
         drawProjectiles(ts);
         drawParticles(ts);
         for (const c of sorted) drawBubble(c, ts);
@@ -3394,6 +4615,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (on && typeof cancelPress === "function") cancelPress(); // 拖到一半切老闆鍵：先把人放下
         if (on && document.activeElement) document.activeElement.blur();
         if (!on) Net.maybeReconnectNow(); // 切回聊天室：若已斷線立刻重連，已連線補 track
+        if (typeof treeOnBoss === "function") treeOnBoss(on); // 老闆鍵不顯示遊戲狀態、不輪詢
       }
       /* 分頁隱藏：有未讀顯示 (n) 小聊聊提醒，無未讀維持 Excel 偽裝（含密語畫面）；
          回到可見且聚焦視為已讀歸零，回到可見未聚焦保留 (n) */
@@ -3956,6 +5178,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       canvas.addEventListener("pointerdown", (ev) => {
         if (bossMode || press) return;
         const [px, py] = pointerPos(ev);
+        if (treeHit(px, py)) { treeInteract(); hintEl.classList.add("gone"); return; }
         const c = charAt(px, py);
         if (c) {
           // 先記下按壓：短按放開 = 打招呼；移動超過門檻或按住不放 = 抓起來
@@ -3985,7 +5208,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (!press || ev.pointerId !== press.id) {
           // 滑鼠懸停在人物上時顯示可抓取游標
           if (ev.pointerType === "mouse" && !bossMode) {
-            canvas.style.cursor = charAt(px, py) ? "grab" : "";
+            canvas.style.cursor = treeHit(px, py) ? "pointer" : charAt(px, py) ? "grab" : "";
           }
           return;
         }
@@ -4100,6 +5323,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           else if (kind === "splat") { noise(0.2, "lowpass", 1100, 180, 0.5); tone("sine", 320, 70, 0.22, 0.3); }
           else if (kind === "grab") { tone("square", 430, 920, 0.16, 0.045); noise(0.12, "bandpass", 900, 2200, 0.12); }
           else if (kind === "land") { noise(0.16, "lowpass", 520, 90, 0.42); tone("sine", 135, 55, 0.18, 0.3); }
+          else if (kind === "water") { noise(0.5, "bandpass", 1400, 700, 0.16); tone("sine", 880, 1320, 0.28, 0.05); }
+          else if (kind === "hit") { noise(0.1, "lowpass", 900, 300, 0.3); tone("triangle", 220, 140, 0.12, 0.16); }
+          else if (kind === "drink") { tone("sine", 620, 980, 0.18, 0.07); noise(0.25, "bandpass", 1200, 800, 0.08); }
+          else if (kind === "birth") { tone("sine", 660, 990, 0.22, 0.09); setTimeout(() => tone("sine", 990, 1320, 0.3, 0.08), 130); }
         } catch (e) { /* 沒聲音也沒關係 */ }
       }
       const protestLines = {
@@ -4437,6 +5664,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         Net.client = null;
         clearTimeout(Net.trackTimer);
         Net.stopLoops(); // 停止自動重連看門狗與定期 track，回到密語畫面後不再連線
+        if (typeof treeLeaveClear === "function") treeLeaveClear(); // 停生命樹輪詢、清空澆水機會
         Net.failStreak = 0;
         Net.hasConnectedOnce = false;
         Net.needsReconnectLog = false;
@@ -4531,7 +5759,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             addLog(null, "你走進了客廳，正在連上即時多人…一個人時房間就只有你，等待同事加入", "system");
             Net.join();
           }
-          addLog(null, "小提示：點地板走過去；按住自己或同事的人物可以抓起來亂放（丟沙發、茶几上也可以站）；下方可切換你的狀態；有同事在房間時 Z 巴頭、X 踹腳、C 丟大便（打鬧）；按「🪟 浮動視窗」可把聊天室浮在最上層；按鍵盤 ` 或 Esc 是老闆鍵，瞬間變試算表，再按一次切回", "system");
+          addLog(null, "小提示：點地板走過去；按住自己或同事的人物可以抓起來亂放（丟沙發、茶几上也可以站）；下方可切換你的狀態；有同事在房間時 Z 巴頭、X 踹腳、C 丟大便（打鬧）；按「🪟 浮動視窗」可把聊天室浮在最上層；按鍵盤 ` 或 Esc 是老闆鍵，瞬間變試算表，再按一次切回；房間中央是大家共養的生命樹，掛機每 10 分鐘得 1 次澆水機會，點樹澆水、點果實敲打、點妖獸餵水", "system");
         } else if (!gatePreviewOnly && !Net.connected && !Net.connecting) {
           addLog(null, "重新連上即時多人…", "system");
           Net.forceRejoin(); // 先拆舊 channel/client，避免重複訂閱
@@ -4549,6 +5777,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         appEl.inert = false;
         appEl.removeAttribute("aria-hidden");
         renderUnread(); // 解鎖當下尚未連線，標題先「小聊聊」，連上後由 setNetStatus 加 (N)
+        if (typeof treeOnUnlock === "function") treeOnUnlock();
         enterRoom();
       }
       function lockRoom() {
@@ -4563,6 +5792,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         (gateNameInput.value ? gateInput : gateNameInput).focus();
         appEl.inert = true;
         appEl.setAttribute("aria-hidden", "true");
+        if (typeof treeOnLock === "function") treeOnLock(); // 未解鎖不顯示遊戲狀態、不輪詢
         renderUnread(); // 未解鎖不顯示人數：標題與小列恢復只「小聊聊」
       }
       // 進房前把通關畫面的暱稱套用好，Presence 一開始就是這個暱稱，不會先以「小明」上線再改名；
