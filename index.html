@@ -72,7 +72,7 @@
         box-shadow: var(--shadow);
         background: radial-gradient(120% 90% at 50% 18%, #1d554e 0%, #123c38 55%, #0b2a27 100%);
       }
-      #scene { display: block; width: 100%; height: 100%; touch-action: manipulation; cursor: pointer; }
+      #scene { display: block; width: 100%; height: 100%; touch-action: none; cursor: pointer; user-select: none; -webkit-user-select: none; }
       .hud {
         position: absolute; top: 12px; left: 12px; right: 12px;
         display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;
@@ -574,11 +574,11 @@
     <div class="app">
       <main class="stage-col">
         <div class="stage-card" id="stage-card">
-          <canvas id="scene" aria-label="2.5D 房間，點地板讓小人物走過去"></canvas>
+          <canvas id="scene" aria-label="2.5D 房間，點地板讓小人物走過去，按住人物可以抓取拖放到任何地方"></canvas>
           <div class="hud">
             <span class="pill"><span class="dot"></span><span id="online-count">在線 4 人</span></span>
             <span class="hud-right">
-              <span class="pill hint" id="hint">點地板走過去 · 按 ` 老闆鍵切工作表</span>
+              <span class="pill hint" id="hint">點地板走過去 · 按住人物抓起來亂放 · 按 ` 老闆鍵</span>
               <span class="hud-btns">
                 <button id="pip-theme-btn" title="切換深色" aria-label="切換浮動視窗深色">🌙</button>
                 <button id="pip-btn" title="把聊天室開成浮在最上層的小視窗（Chrome / Edge）">🪟 浮動視窗</button>
@@ -1593,6 +1593,7 @@
           action: null, pending: null, actionCd: 0,
           hitAt: 0, fallAt: 0, fallDir: 1, stinkUntil: 0,
           knockVx: 0, knockVy: 0,
+          z: 0, zTarget: 0, zVel: 0, dragged: false, landAt: 0, lastSweat: 0,
         }, opts);
       }
       const player = makeChar({
@@ -1606,18 +1607,73 @@
       ];
       const characters = [player, ...npcs];
 
+      /* ---------- 抓取拖放：可站立的家具表面 ----------
+         把人物丟到沙發／茶几／書櫃頂等家具上會站在上面（z = 表面高度），
+         丟到植物、立燈等站不住的地方會滑落到最近的地板。 */
+      const LIFT = 46; // 被拎起時離地面的高度（世界單位）
+      const SURFACES = [
+        { x0: 5.0, y0: 0.1, x1: 7.2, y1: 0.62, z: 52, name: "沙發靠背" },
+        { x0: 5.0, y0: 0.1, x1: 5.34, y1: 1.15, z: 42, name: "沙發扶手" },
+        { x0: 6.86, y0: 0.1, x1: 7.2, y1: 1.15, z: 42, name: "沙發扶手" },
+        { x0: 5.3, y0: 0.55, x1: 6.9, y1: 1.18, z: 29, name: "沙發" },
+        { x0: 5.35, y0: 2.05, x1: 6.85, y1: 2.9, z: 24, name: "茶几" },
+        { x0: 0.05, y0: 0.9, x1: 0.82, y1: 3.1, z: 118, name: "書櫃頂" },
+        { x0: 0.08, y0: 5.0, x1: 0.85, y1: 7.4, z: 34, name: "電視櫃" },
+        { x0: 4.02, y0: 0.25, x1: 4.68, y1: 0.85, z: 34, name: "邊桌" },
+        { x0: 2.12, y0: 6.32, x1: 3.08, y1: 7.28, z: 25, name: "懶骨頭" },
+        { x0: 3.48, y0: 7.68, x1: 4.32, y1: 8.52, z: 10, name: "坐墊" },
+        { x0: 7.88, y0: 7.18, x1: 8.72, y1: 8.02, z: 10, name: "坐墊" },
+      ];
+      /* 回傳落點表面：家具 / 地板 {z:0} / 站不住（null，要滑落） */
+      function surfaceAt(x, y) {
+        for (const s of SURFACES) {
+          if (x >= s.x0 && x <= s.x1 && y >= s.y0 && y <= s.y1) return s;
+        }
+        return pointFree(x, y) ? { z: 0, name: null } : null;
+      }
+      /* 站不住時滑落到最近的空格 */
+      function nearestFreePoint(x, y) {
+        let best = null, bd = 1e9;
+        for (let i = 0; i < GRID; i++) for (let j = 0; j < GRID; j++) {
+          if (!tileFree(i, j)) continue;
+          const px = clamp(x, i + 0.22, i + 0.78), py = clamp(y, j + 0.22, j + 0.78);
+          const d = (px - x) ** 2 + (py - y) ** 2;
+          if (d < bd) { bd = d; best = [px, py]; }
+        }
+        return best;
+      }
+      /* 人物目前的視覺高度（站在家具上 / 被拎起時，名字牌與對話框跟著走） */
+      const visualZ = (c) => c.z + (c.dragged ? LIFT : 0);
+
       function drawChar(c, t) {
-        const [px, py] = iso(c.x, c.y);
-        const speaking = c.bubble && performance.now() < c.bubble.until;
+        const nowMs = performance.now();
+        const speaking = c.bubble && nowMs < c.bubble.until;
         const bob = c.moving ? Math.abs(Math.sin(c.phase)) * 3.2
           : Math.sin(t * 2 + c.blinkOff) * 0.9 + (speaking ? Math.abs(Math.sin(t * 9)) * 1.1 : 0);
         const swing = c.moving ? Math.sin(c.phase) * 8 : 0;
-        ellipse(px, py + 2, 17, 6, "rgba(50,30,12,0.28)");
+        // 被拎起：整個人浮在落點上方晃動；影子留在落點表面，越高越小越淡
+        const lift = c.dragged ? LIFT + Math.sin(t * 10 + c.blinkOff) * 3 : 0;
+        const [px, py] = iso(c.x, c.y, c.z + lift);
+        const shadowZ = c.dragged ? c.z : Math.min(c.z, c.zTarget);
+        const [shx, shy] = iso(c.x, c.y, shadowZ);
+        const heightAbove = Math.max(0, c.z + lift - shadowZ);
+        const shScale = clamp(1 - heightAbove / 170, 0.42, 1);
+        ellipse(shx, shy + 2, 17 * shScale + 3, 6 * shScale + 1.2,
+          "rgba(50,30,12," + (0.28 * shScale + 0.05).toFixed(3) + ")");
+        // 拖曳中的落點指示圈（站在家具上時圈在家具表面）
+        if (c.dragged) {
+          const pulse = 1 + Math.sin(t * 6) * 0.08;
+          ctx.strokeStyle = "rgba(255,233,191,0.9)"; ctx.lineWidth = 2.4;
+          ctx.setLineDash([6, 5]);
+          ctx.beginPath();
+          ctx.ellipse(shx, shy + 2, 24 * pulse, 9.5 * pulse, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
 
-        const nowMs = performance.now();
         const actAge = c.action ? nowMs - c.action.at : 1e9;
         ctx.save();
-        ctx.translate(px, py - bob);
+        ctx.translate(px, py - (c.dragged ? 0 : bob));
         // 被踹跌倒：繞腳底往側邊倒下，躺一下再爬起
         const fallAge = nowMs - c.fallAt;
         if (c.fallAt && fallAge < 1100) {
@@ -1626,6 +1682,15 @@
           const ease = 1 - Math.pow(1 - p, 2);
           ctx.rotate(c.fallDir * ease * 1.18);
         }
+        // 被抓著掙扎：左右晃動 + 略放大；落地瞬間壓扁彈跳
+        if (c.dragged) {
+          ctx.rotate(Math.sin(t * 13 + c.blinkOff) * 0.09);
+          ctx.scale(1.12, 1.12);
+        } else if (c.landAt && nowMs - c.landAt < 480) {
+          const p = (nowMs - c.landAt) / 480;
+          const squash = Math.sin(p * Math.PI * 2.2) * (1 - p) * 0.17;
+          ctx.scale(1 + squash * 0.75, 1 - squash);
+        }
         ctx.scale(c.flip, 1);
 
         // 長髮（在身體後面）
@@ -1633,11 +1698,21 @@
           ctx.fillStyle = c.hairColor;
           rr(-20, -94, 40, 62, 17); ctx.fill();
         }
-        // 腿與鞋（踹腳時前腳猛力伸出）
-        const kicking = c.action && c.action.type === "kick" && actAge < 460;
+        // 腿與鞋（被拎起時雙腳亂踢；踹腳時前腳猛力伸出）
+        if (c.dragged) {
+          const kick1 = Math.sin(t * 17 + c.blinkOff) * 9;
+          const kick2 = Math.sin(t * 17 + c.blinkOff + Math.PI) * 9;
+          capsule(-6, -27, -8 + kick1, -6 - Math.abs(kick1) * 0.5, 9.5, c.pants);
+          ellipse(-8 + kick1 + 2, -5 - Math.abs(kick1) * 0.5, 7, 3.6, "#f2ede2");
+          capsule(6, -27, 8 + kick2, -6 - Math.abs(kick2) * 0.5, 9.5, shade(c.pants, -0.12));
+          ellipse(8 + kick2 + 2, -5 - Math.abs(kick2) * 0.5, 7, 3.6, "#e2dac8");
+        }
+        const kicking = !c.dragged && c.action && c.action.type === "kick" && actAge < 460;
         const kickP = kicking ? Math.sin(Math.min(actAge / 460, 1) * Math.PI) : 0;
-        capsule(-6, -27, -6 + swing, -4, 9.5, c.pants);
-        ellipse(-6 + swing + 2, -3, 7, 3.6, "#f2ede2");
+        if (!c.dragged) {
+          capsule(-6, -27, -6 + swing, -4, 9.5, c.pants);
+          ellipse(-6 + swing + 2, -3, 7, 3.6, "#f2ede2");
+        }
         if (kicking) {
           const fx = 6 + kickP * 30, fy = -4 - kickP * 17;
           capsule(6, -27, fx, fy, 9.5, shade(c.pants, -0.12));
@@ -1650,13 +1725,20 @@
               ctx.stroke();
             }
           }
-        } else {
+        } else if (!c.dragged) {
           capsule(6, -27, 6 - swing, -4, 9.5, shade(c.pants, -0.12));
           ellipse(6 - swing + 2, -3, 7, 3.6, "#e2dac8");
         }
-        // 後面的手臂
-        capsule(-15, -52, -20 - swing * 0.55, -33, 8.5, shade(c.outfit, -0.16));
-        ellipse(-20 - swing * 0.55, -32, 4.4, 4.4, c.skin);
+        // 後面的手臂（被拎起時舉高亂揮）
+        if (c.dragged) {
+          const hx = -25 + Math.sin(t * 19 + c.blinkOff) * 7;
+          const hy2 = -76 + Math.cos(t * 19 + c.blinkOff) * 6;
+          capsule(-15, -52, hx, hy2, 8.5, shade(c.outfit, -0.16));
+          ellipse(hx, hy2, 5, 5, c.skin);
+        } else {
+          capsule(-15, -52, -20 - swing * 0.55, -33, 8.5, shade(c.outfit, -0.16));
+          ellipse(-20 - swing * 0.55, -32, 4.4, 4.4, c.skin);
+        }
         // 身體（連帽上衣）
         ctx.fillStyle = c.outfit; rr(-18, -61, 36, 38, 12); ctx.fill();
         ctx.fillStyle = shade(c.outfit, 0.13); rr(-18, -61, 36, 15, 12); ctx.fill();
@@ -1667,8 +1749,8 @@
         } else {
           ctx.fillStyle = shade(c.outfit, -0.12); rr(-11, -63, 22, 13, 6); ctx.fill(); // 背後的帽子
         }
-        // 前面的手臂（巴頭／丟大便時大力揮動）
-        const swinging = c.action && (c.action.type === "slap" || c.action.type === "poop") && actAge < 440;
+        // 前面的手臂（被拎起時舉高亂揮；巴頭／丟大便時大力揮動）
+        const swinging = !c.dragged && c.action && (c.action.type === "slap" || c.action.type === "poop") && actAge < 440;
         if (swinging) {
           const p = Math.min(actAge / 440, 1);
           const ang = -2.0 + (1 - Math.pow(1 - p, 2)) * 2.5; // 由後上方揮到前方
@@ -1680,6 +1762,11 @@
           }
           capsule(15, -52, hx2, hy2, 8.5, shade(c.outfit, -0.05));
           ellipse(hx2, hy2, 6.2, 6.2, c.skin);
+        } else if (c.dragged) {
+          const hx = 25 + Math.sin(t * 19 + c.blinkOff + Math.PI) * 7;
+          const hy2 = -76 + Math.cos(t * 19 + c.blinkOff + Math.PI) * 6;
+          capsule(15, -52, hx, hy2, 8.5, shade(c.outfit, -0.05));
+          ellipse(hx, hy2, 5, 5, c.skin);
         } else {
           capsule(15, -52, 20 + swing * 0.55, -33, 8.5, shade(c.outfit, -0.05));
           ellipse(20 + swing * 0.55, -32, 4.4, 4.4, c.skin);
@@ -1710,17 +1797,31 @@
             rr(-20, hy - 8, 40, 6, 3); ctx.fill();
           }
         } else {
-          // 臉
-          const blink = ((t + c.blinkOff) % 3.7) < 0.12 ? 0.12 : 1;
-          ellipse(-7, hy + 1, 2.3, 3.4 * blink, "#33261e");
-          ellipse(7, hy + 1, 2.3, 3.4 * blink, "#33261e");
-          if (blink === 1) { ellipse(-6.2, hy - 0.4, 0.9, 1.2, "#fff"); ellipse(7.8, hy - 0.4, 0.9, 1.2, "#fff"); }
-          ellipse(-11.5, hy + 7, 4.2, 2.6, "rgba(240,140,140,0.45)");
-          ellipse(11.5, hy + 7, 4.2, 2.6, "rgba(240,140,140,0.45)");
-          if (speaking) ellipse(0, hy + 9, 3, 3.6, "#8a4a3a");
-          else {
-            ctx.strokeStyle = "#8a5a44"; ctx.lineWidth = 2; ctx.lineCap = "round";
-            ctx.beginPath(); ctx.arc(0, hy + 6.5, 4.4, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+          // 臉（被拎起時：瞪大眼往下看、眉毛高挑、嘴巴張成 O）
+          if (c.dragged) {
+            ellipse(-7, hy + 1, 4.8, 5.6, "#ffffff");
+            ellipse(7, hy + 1, 4.8, 5.6, "#ffffff");
+            ellipse(-7, hy + 3.4, 2, 2.4, "#33261e");
+            ellipse(7, hy + 3.4, 2, 2.4, "#33261e");
+            ctx.strokeStyle = "#6b4a38"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.arc(-7, hy - 6.5, 4.6, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+            ctx.beginPath(); ctx.arc(7, hy - 6.5, 4.6, Math.PI * 1.15, Math.PI * 1.85); ctx.stroke();
+            ellipse(-12, hy + 7.5, 4.4, 2.8, "rgba(240,120,120,0.6)");
+            ellipse(12, hy + 7.5, 4.4, 2.8, "rgba(240,120,120,0.6)");
+            ellipse(0, hy + 10.5, 3.4, 4.4, "#8a4a3a");
+            ellipse(0, hy + 12, 2, 2.2, "#c47b6a");
+          } else {
+            const blink = ((t + c.blinkOff) % 3.7) < 0.12 ? 0.12 : 1;
+            ellipse(-7, hy + 1, 2.3, 3.4 * blink, "#33261e");
+            ellipse(7, hy + 1, 2.3, 3.4 * blink, "#33261e");
+            if (blink === 1) { ellipse(-6.2, hy - 0.4, 0.9, 1.2, "#fff"); ellipse(7.8, hy - 0.4, 0.9, 1.2, "#fff"); }
+            ellipse(-11.5, hy + 7, 4.2, 2.6, "rgba(240,140,140,0.45)");
+            ellipse(11.5, hy + 7, 4.2, 2.6, "rgba(240,140,140,0.45)");
+            if (speaking) ellipse(0, hy + 9, 3, 3.6, "#8a4a3a");
+            else {
+              ctx.strokeStyle = "#8a5a44"; ctx.lineWidth = 2; ctx.lineCap = "round";
+              ctx.beginPath(); ctx.arc(0, hy + 6.5, 4.4, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+            }
           }
           // 髮型（正面）
           ctx.fillStyle = c.hairColor;
@@ -1756,7 +1857,7 @@
         return [originX + wx * scaleK, originY + wy * scaleK];
       }
       function drawNameTag(c) {
-        const [sx, sy] = toScreen(c.x, c.y, 0);
+        const [sx, sy] = toScreen(c.x, c.y, visualZ(c));
         const st = statusOf(c);
         ctx.font = "700 11.5px 'Noto Sans TC', sans-serif";
         const nameW = ctx.measureText(c.name).width;
@@ -1774,7 +1875,7 @@
       /* 頭頂右上角的狀態小圖示徽章 */
       function drawStatusBadge(c, t) {
         const st = statusOf(c);
-        const [hx, hy] = toScreen(c.x, c.y, 96);
+        const [hx, hy] = toScreen(c.x, c.y, visualZ(c) + 96);
         const bob = Math.sin(t * 2 + c.blinkOff) * 1.6;
         const bx = hx + 27 * Math.max(scaleK, 0.6), by = hy + bob;
         ctx.save();
@@ -1791,7 +1892,7 @@
       /* 被大便砸中：頭上頂著大便＋臭氣線條 */
       function drawStink(c, t) {
         if (performance.now() > c.stinkUntil) return;
-        const [hx, hy] = toScreen(c.x, c.y, 102);
+        const [hx, hy] = toScreen(c.x, c.y, visualZ(c) + 102);
         const bx = hx - 27 * Math.max(scaleK, 0.6);
         ctx.font = "23px 'Noto Sans TC', sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
@@ -1820,7 +1921,7 @@
       function drawBubble(c, now) {
         const b = c.bubble;
         if (!b || now > b.until) return;
-        const [hx, hy] = toScreen(c.x, c.y, 104);
+        const [hx, hy] = toScreen(c.x, c.y, visualZ(c) + 104);
         ctx.font = "500 14.5px 'Noto Sans TC', sans-serif";
         const lines = wrapText(b.text, 168);
         const textW = Math.max(...lines.map(l => ctx.measureText(l).width));
@@ -1850,11 +1951,11 @@
 
       /* ---------- 粒子（愛心、音符、星星） ---------- */
       const particles = [];
-      function spawnParticles(c, chars, n) {
+      function spawnParticles(c, chars, n, zBase) {
         for (let i = 0; i < (n || 6); i++) {
           particles.push({
             x: c.x + rand(-0.25, 0.25), y: c.y + rand(-0.25, 0.25),
-            z: 78 + rand(0, 14), vz: rand(26, 44), vx: rand(-9, 9),
+            z: (zBase != null ? zBase : visualZ(c) + 78) + rand(0, 14), vz: rand(26, 44), vx: rand(-9, 9),
             ch: pick(chars), born: performance.now(), life: rand(1300, 1900),
             size: rand(14, 21),
           });
@@ -1992,14 +2093,39 @@
         tx = clamp(tx, 0.45, GRID - 0.45);
         ty = clamp(ty, 0.45, GRID - 0.45);
         c.path = findPath(c.x, c.y, tx, ty);
+        if (c.z > 0) c.zTarget = 0; // 站在家具上要走路：先跳下來
       }
       function updateChar(c, dt, t) {
+        if (c.dragged) { c.moving = false; return; } // 被拎著時位置由滑鼠決定
+        // 高度物理：被放下／跳下家具／被踹下桌時掉落，落地彈跳
+        if (c.z > c.zTarget) {
+          c.zVel += 1400 * dt;
+          c.z -= c.zVel * dt;
+          if (c.z <= c.zTarget) {
+            const hard = c.zVel > 300;
+            c.z = c.zTarget; c.zVel = 0; c.landAt = performance.now();
+            if (hard) {
+              synthSound("land");
+              spawnParticles(c, ["💨", "✨"], 5, c.z + 6);
+            }
+          }
+        } else if (c.z < c.zTarget) {
+          c.z = c.zTarget; c.zVel = 0;
+        }
+        // 站在家具上被推離表面（例如被巴頭滑下茶几）：掉到下面那一層
+        if (c.z > 0 && c.z === c.zTarget) {
+          const surf = surfaceAt(c.x, c.y);
+          const belowZ = surf ? surf.z : 0;
+          if (belowZ < c.z) c.zTarget = belowZ;
+        }
+        // 能不能踩進某個點：站在家具上／正從家具裡出來時不受地板碰撞限制
+        const canStep = (x, y) => pointFree(x, y) || !pointFree(c.x, c.y) || c.z > 4;
         // 被踹退的滑動
         if (c.knockVx || c.knockVy) {
           const nx = clamp(c.x + c.knockVx * dt, 0.45, GRID - 0.45);
           const ny = clamp(c.y + c.knockVy * dt, 0.45, GRID - 0.45);
-          if (pointFree(nx, c.y)) c.x = nx;
-          if (pointFree(c.x, ny)) c.y = ny;
+          if (canStep(nx, c.y)) c.x = nx;
+          if (canStep(c.x, ny)) c.y = ny;
           const decay = Math.pow(0.0015, dt);
           c.knockVx *= decay; c.knockVy *= decay;
           if (Math.hypot(c.knockVx, c.knockVy) < 0.08) { c.knockVx = 0; c.knockVy = 0; }
@@ -2015,11 +2141,12 @@
           if (keys.has("right")) { vx += 1; vy -= 1; }
           const len = Math.hypot(vx, vy);
           if (len) {
+            if (c.z > 0) c.zTarget = 0; // 站在家具上按方向鍵：跳下來
             vx = vx / len * c.speed * dt; vy = vy / len * c.speed * dt;
             const nx = clamp(c.x + vx, 0.45, GRID - 0.45);
             const ny = clamp(c.y + vy, 0.45, GRID - 0.45);
-            if (pointFree(nx, c.y)) c.x = nx;
-            if (pointFree(c.x, ny)) c.y = ny;
+            if (canStep(nx, c.y)) c.x = nx;
+            if (canStep(c.x, ny)) c.y = ny;
             c.moving = true;
             faceToward(c, vx, vy);
           } else c.moving = false;
@@ -2052,6 +2179,7 @@
         addLog(null, c.name + " 切換為「" + st.icon + " " + st.label + "」", "system");
       }
       function npcBrain(c, now) {
+        if (c.dragged) return; // 被拎著掙扎中，不閒聊也不換狀態
         // 偶爾變換狀態（上班日常：在線為主，偶爾忙碌／開會／午休／勿擾）
         if (c.nextStatus && now > c.nextStatus) {
           c.nextStatus = now + rand(45000, 95000);
@@ -2100,10 +2228,18 @@
         for (const c of npcs) npcBrain(c, ts);
         for (const c of characters) updatePending(c, ts);
         for (const c of characters) updateChar(c, dt, t);
-        // 人物彼此保持距離，不疊在一起
+        // 被拎著掙扎時不時冒汗滴
+        for (const c of characters) {
+          if (c.dragged && ts - c.lastSweat > 210) {
+            c.lastSweat = ts;
+            spawnParticles(c, ["💦"], 1, visualZ(c) + 88);
+          }
+        }
+        // 人物彼此保持距離，不疊在一起（被拎著／站在家具上的人不參與推擠）
         for (let i = 0; i < characters.length; i++) {
           for (let j = i + 1; j < characters.length; j++) {
             const a = characters[i], b = characters[j];
+            if (a.dragged || b.dragged || a.z > 4 || b.z > 4) continue;
             const dx = b.x - a.x, dy = b.y - a.y;
             const dist = Math.hypot(dx, dy);
             if (dist > 0.001 && dist < 0.62) {
@@ -2147,9 +2283,11 @@
           }
         }
 
-        // 家具 + 人物依深度排序繪製（遮擋正確）
+        // 家具 + 人物依深度排序繪製（遮擋正確）；
+        // 被拎著的人在最上層，站在家具上的人壓過該家具
         const entities = furniture.concat(characters.map(c => ({
-          depth: c.x + c.y, draw: (tt) => drawChar(c, tt),
+          depth: c.dragged ? 999 : c.x + c.y + (c.z > 4 ? 3 : 0),
+          draw: (tt) => drawChar(c, tt),
         })));
         entities.sort((a, b) => a.depth - b.depth);
         for (const e of entities) e.draw(t);
@@ -2190,6 +2328,7 @@
         bossScreen.setAttribute("aria-hidden", String(!on));
         document.title = on ? "2026_Q4_部門預算彙總.xlsx - Excel" : chatTitle;
         keys.clear();
+        if (on && typeof cancelPress === "function") cancelPress(); // 拖到一半切老闆鍵：先把人放下
         if (on && document.activeElement) document.activeElement.blur();
       }
       /* 老闆鍵切換：浮動視窗開著時先收起小視窗、主頁切試算表；
@@ -2499,29 +2638,130 @@
         else openPip();
       });
 
-      /* ---------- 操作：點地板走路、點人物打招呼、鍵盤 ---------- */
+      /* ---------- 操作：點地板走路、短按人物打招呼、按住人物抓取拖放、鍵盤 ---------- */
       const hintEl = document.getElementById("hint");
-      canvas.addEventListener("pointerdown", (ev) => {
+      const grabLines = {
+        npc: ["哇啊啊！放我下來！", "欸欸欸，我飛起來了！", "救命啊，我被抓走了！",
+              "放開我啦，我還沒喝完茶！", "哇——這是什麼玩法啦", "不要亂丟我啦 😵"],
+        player: ["哇啊啊——", "欸欸欸，抓我幹嘛！", "我飛起來了！", "放我下來啦 😵"],
+      };
+      const landLines = {
+        floor: ["呼…嚇死我了", "哎喲，我的屁股", "終於落地了…", "下次先講一聲啦！"],
+        slid: ["哎喲，滑下來了", "那邊站不住啦！", "差點摔下來欸"],
+        player: ["呼，落地了", "哎喲…", "好啦好啦，我站穩了"],
+      };
+      let press = null; // 目前按住的指標：{ id, char, startX, startY, offX, offY, dragging, lastX }
+      function pointerPos(ev) {
         const rect = canvas.getBoundingClientRect();
-        const px = ev.clientX - rect.left, py = ev.clientY - rect.top;
-        // 先看有沒有點到電腦小人物
-        for (const c of npcs) {
-          const [sx, sy] = toScreen(c.x, c.y, 52);
-          if (Math.hypot(px - sx, py - sy) < 42 * Math.max(scaleK, 0.55)) {
-            c.back = false;
-            c.flip = player.x >= c.x ? 1 : -1;
-            if (c.status === "online") {
-              say(c, pick(greetLines));
-              spawnParticles(c, ["👋", "✨"], 4);
-            } else {
-              say(c, pick(statusReplyLines[c.status]));
-            }
-            return;
+        return [ev.clientX - rect.left, ev.clientY - rect.top];
+      }
+      function screenToGrid(px, py) {
+        const wx = (px - originX) / scaleK, wy = (py - originY) / scaleK;
+        return [(wx / (TW / 2) + wy / (TH / 2)) / 2, (wy / (TH / 2) - wx / (TW / 2)) / 2];
+      }
+      /* 指標有沒有壓在某個人物身上（取最前面那位） */
+      function charAt(px, py) {
+        const k = Math.max(scaleK, 0.55);
+        let best = null, bestDepth = -1e9;
+        for (const c of characters) {
+          const [sx, sy] = toScreen(c.x, c.y, visualZ(c) + 50);
+          const dx = (px - sx) / (34 * k), dy = (py - sy) / (54 * k);
+          if (dx * dx + dy * dy <= 1 && c.x + c.y > bestDepth) {
+            best = c; bestDepth = c.x + c.y;
           }
         }
-        const wx = (px - originX) / scaleK, wy = (py - originY) / scaleK;
-        const gx = (wx / (TW / 2) + wy / (TH / 2)) / 2;
-        const gy = (wy / (TH / 2) - wx / (TW / 2)) / 2;
+        return best;
+      }
+      function greetChar(c) {
+        if (c.isPlayer) {
+          c.back = false;
+          say(c, pick(["是我啦 👋", "嘿嘿，被你點到了", "在這裡在這裡 🙋"]), { silent: true, local: true });
+          spawnParticles(c, ["👋", "✨"], 4);
+          return;
+        }
+        c.back = false;
+        c.flip = player.x >= c.x ? 1 : -1;
+        if (c.status === "online") {
+          say(c, pick(greetLines));
+          spawnParticles(c, ["👋", "✨"], 4);
+        } else {
+          say(c, pick(statusReplyLines[c.status]));
+        }
+      }
+      function startGrab(c) {
+        c.dragged = true;
+        c.path = []; c.pending = null;
+        c.knockVx = 0; c.knockVy = 0;
+        c.fallAt = 0; c.moving = false; c.back = false; c.zVel = 0;
+        const surf = surfaceAt(c.x, c.y);
+        c.z = surf ? surf.z : 0;
+        c.zTarget = c.z;
+        canvas.style.cursor = "grabbing";
+        synthSound("grab");
+        say(c, pick(c.isPlayer ? grabLines.player : grabLines.npc), { silent: true, local: true });
+        spawnParticles(c, ["💦", "✨"], 5, visualZ(c) + 88);
+        hintEl.classList.add("gone");
+      }
+      function endGrab(c) {
+        c.dragged = false;
+        c.knockVx = 0; c.knockVy = 0;
+        canvas.style.cursor = "";
+        const surf = surfaceAt(c.x, c.y);
+        let slid = false;
+        if (!surf) { // 丟到植物／立燈等站不住的地方：滑落到最近的地板
+          const spot = nearestFreePoint(c.x, c.y);
+          if (spot) { c.x = spot[0]; c.y = spot[1]; }
+          slid = true;
+          c.zTarget = 0; c.z = 38;
+        } else {
+          c.zTarget = surf.z;
+          c.z = surf.z + 38; // 從拎著的高度掉下來，落地彈跳
+        }
+        c.zVel = 0;
+        // 落地後講一句（被抓去站家具上特別有戲）
+        delay(() => {
+          if (c.dragged || bossMode) return;
+          if (c.isPlayer) {
+            if (Math.random() < 0.7) say(c, pick(landLines.player), { silent: true, local: true });
+          } else if (slid) {
+            say(c, pick(landLines.slid));
+          } else if (surf && surf.name) {
+            say(c, pick([
+              "欸，我站上" + surf.name + "了！",
+              "把我放" + surf.name + "上幹嘛啦 😵",
+              "哇，站" + surf.name + "上看得好遠",
+            ]));
+          } else if (Math.random() < 0.8) {
+            say(c, pick(landLines.floor));
+          }
+        }, 340);
+      }
+      function cancelPress() {
+        if (!press) return;
+        if (press.dragging) endGrab(press.char);
+        press = null;
+      }
+      canvas.addEventListener("contextmenu", (ev) => ev.preventDefault());
+      canvas.addEventListener("pointerdown", (ev) => {
+        if (bossMode || press) return;
+        const [px, py] = pointerPos(ev);
+        const c = charAt(px, py);
+        if (c) {
+          // 先記下按壓：短按放開 = 打招呼；移動超過門檻或按住不放 = 抓起來
+          const [gx, gy] = screenToGrid(px, py);
+          const p = {
+            id: ev.pointerId, char: c, startX: px, startY: py, lastX: px,
+            offX: c.x - gx, offY: c.y - gy, dragging: false,
+          };
+          press = p;
+          try { canvas.setPointerCapture(ev.pointerId); } catch (e) { /* 忽略 */ }
+          delay(() => {
+            if (press === p && !p.dragging) { p.dragging = true; startGrab(c); }
+          }, 240);
+          return;
+        }
+        // 點地板走過去
+        const [gx, gy] = screenToGrid(px, py);
         if (gx < -0.6 || gy < -0.6 || gx > GRID + 0.6 || gy > GRID + 0.6) return;
         const tx = clamp(gx, 0.45, GRID - 0.45), ty = clamp(gy, 0.45, GRID - 0.45);
         player.pending = null; // 手動點地板取消追人打鬧
@@ -2529,6 +2769,39 @@
         destMarker = { x: tx, y: ty, at: performance.now() };
         hintEl.classList.add("gone");
       });
+      canvas.addEventListener("pointermove", (ev) => {
+        const [px, py] = pointerPos(ev);
+        if (!press || ev.pointerId !== press.id) {
+          // 滑鼠懸停在人物上時顯示可抓取游標
+          if (ev.pointerType === "mouse" && !bossMode) {
+            canvas.style.cursor = charAt(px, py) ? "grab" : "";
+          }
+          return;
+        }
+        const c = press.char;
+        if (!press.dragging) {
+          if (Math.hypot(px - press.startX, py - press.startY) < 10) return;
+          press.dragging = true;
+          startGrab(c);
+        }
+        const [gx, gy] = screenToGrid(px, py);
+        c.x = clamp(gx + press.offX, 0.45, GRID - 0.45);
+        c.y = clamp(gy + press.offY, 0.45, GRID - 0.45);
+        const surf = surfaceAt(c.x, c.y);
+        c.z = surf ? surf.z : 0; // 影子與落點圈跟著表面高度（家具上／地板）
+        c.zTarget = c.z;
+        if (Math.abs(px - press.lastX) > 2) c.flip = px > press.lastX ? 1 : -1;
+        press.lastX = px;
+      });
+      function releasePress(ev, cancelled) {
+        if (!press || ev.pointerId !== press.id) return;
+        const p = press;
+        press = null;
+        if (p.dragging) endGrab(p.char);
+        else if (!cancelled) greetChar(p.char); // 短按：打招呼
+      }
+      canvas.addEventListener("pointerup", (ev) => releasePress(ev, false));
+      canvas.addEventListener("pointercancel", (ev) => releasePress(ev, true));
       const keyMap = {
         ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
         ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
@@ -2608,6 +2881,8 @@
           else if (kind === "kick") { noise(0.14, "lowpass", 700, 120, 0.55); tone("sine", 150, 48, 0.2, 0.4); }
           else if (kind === "whoosh") { noise(0.42, "bandpass", 500, 2400, 0.22); }
           else if (kind === "splat") { noise(0.2, "lowpass", 1100, 180, 0.5); tone("sine", 320, 70, 0.22, 0.3); }
+          else if (kind === "grab") { tone("square", 430, 920, 0.16, 0.045); noise(0.12, "bandpass", 900, 2200, 0.12); }
+          else if (kind === "land") { noise(0.16, "lowpass", 520, 90, 0.42); tone("sine", 135, 55, 0.18, 0.3); }
         } catch (e) { /* 沒聲音也沒關係 */ }
       }
       const protestLines = {
@@ -2638,7 +2913,7 @@
       }
       /* 玩家觸發打鬧：太遠就先跑近再出手 */
       function triggerAction(type) {
-        if (bossMode) return;
+        if (bossMode || player.dragged) return; // 自己被拎著時沒辦法出手
         const now = performance.now();
         if (now < player.actionCd || player.pending) return;
         const target = nearestOther(player);
@@ -2660,6 +2935,7 @@
         walkTo(c, p.target.x + dx / d * stand, p.target.y + dy / d * stand);
       }
       function updatePending(c, now) {
+        if (c.dragged) { c.pending = null; return; }
         const p = c.pending;
         if (!p) return;
         if (now > p.until) {
@@ -2707,6 +2983,7 @@
           target.fallAt = now;
           target.fallDir = (dx - dy) >= 0 ? 1 : -1;
           target.path = [];
+          if (target.z > 0) target.zTarget = 0; // 站在家具上被踹：整個人掉下來
           target.knockVx = dx / d * 3.4; target.knockVy = dy / d * 3.4;
           synthSound("kick");
           spawnParticles(target, ["💥", "⭐", "砰！"], 7);
@@ -2732,7 +3009,7 @@
         if (victim.status === "meeting" || victim.status === "dnd") return;
         if (Math.random() > 0.38) return;
         delay(() => {
-          if (bossMode || victim.pending) return;
+          if (bossMode || victim.pending || victim.dragged) return;
           say(victim, pick(revengeLines));
           const type = pick(["slap", "slap", "kick", "poop"]);
           victim.pending = { type, target: player, until: performance.now() + 8000, lastPath: 0 };
@@ -2906,7 +3183,7 @@
       renderPresence();
       Net.join();
       addLog(null, "你走進了客廳，房間裡有三位電腦小人物陪你聊天", "system");
-      addLog(null, "小提示：下方可切換你的狀態；Z 巴頭、X 踹腳、C 丟大便（打鬧）；按「🪟 浮動視窗」可把聊天室浮在最上層；按鍵盤 ` 或 Esc 是老闆鍵，瞬間變試算表，再按一次切回", "system");
+      addLog(null, "小提示：按住任何人物可以抓起來亂放（丟沙發、茶几上也可以站）；下方可切換你的狀態；Z 巴頭、X 踹腳、C 丟大便（打鬧）；按「🪟 浮動視窗」可把聊天室浮在最上層；按鍵盤 ` 或 Esc 是老闆鍵，瞬間變試算表，再按一次切回", "system");
       npcs.forEach((c, i) => {
         c.nextTalk = performance.now() + 14000 + i * 9000;
         c.nextStatus = performance.now() + 50000 + i * 27000;
