@@ -252,7 +252,7 @@
       /* 浮動視窗精簡版：拿掉狀態列，改顯示打鬧列（巴頭／踹腳／丟大便＋音效）
          與對話紀錄；主頁面維持狀態列＋打鬧列都顯示。按鈕事件綁在元素本身，
          舞台欄移入浮動視窗後點擊照常觸發，鍵盤 Z/X/C 也仍可打鬧 */
-      .pip-log-wrap { display: none; }
+      .pip-log-wrap, .pip-splitter { display: none; }
       body.pip-body .status-row,
       body.pip-body .hint { display: none; }
       /* 浮動視窗寬度小（預設 420px，還可再縮）：打鬧列收緊間距與字級，
@@ -264,10 +264,31 @@
       body.pip-body #mute-btn { width: 40px; height: 40px; }
       body.pip-body .pip-log-wrap {
         display: flex; flex-direction: column;
-        flex: 0 1 190px; min-height: 96px;
+        /* 高度由分隔條拖曳控制（--pip-log-h 設在 .stage-col 上，比例存 localStorage）；
+           視窗太矮時可縮到 80px 下限，房間拿剩下的，composer 不被擠掉 */
+        flex: 0 1 var(--pip-log-h, 190px); min-height: 80px;
         background: var(--panel); border: 1px solid var(--line);
         border-radius: 14px; overflow: hidden;
       }
+      /* 房間／對話紀錄分隔條：只在浮動視窗顯示，上下拖曳調整兩區塊高度 */
+      body.pip-body .pip-splitter {
+        display: flex; align-items: center; justify-content: center;
+        flex: none; height: 18px; margin: -7px 0;
+        cursor: row-resize; touch-action: none;
+        user-select: none; -webkit-user-select: none;
+        border-radius: 9px; outline: none;
+      }
+      .pip-splitter-grip {
+        width: 56px; height: 5px; border-radius: 999px;
+        background: var(--ink-soft); opacity: 0.45;
+        transition: width 0.15s ease, opacity 0.15s ease, background 0.15s ease;
+      }
+      body.pip-body .pip-splitter:hover .pip-splitter-grip,
+      body.pip-body .pip-splitter:focus-visible .pip-splitter-grip,
+      body.pip-body .pip-splitter.dragging .pip-splitter-grip {
+        width: 76px; opacity: 1; background: var(--accent);
+      }
+      body.pip-body .pip-splitter:focus-visible { box-shadow: inset 0 0 0 1.5px var(--accent); }
       .pip-log-head {
         padding: 9px 12px 2px; font-size: 12px; font-weight: 900;
         color: var(--ink-soft); letter-spacing: 0.08em;
@@ -280,7 +301,7 @@
       }
       #pip-log .msg .avatar { width: 26px; height: 26px; font-size: 12px; }
       #pip-log .msg .text { font-size: 13.5px; padding: 7px 10px; }
-      body.pip-body .composer { gap: 8px; padding: 10px; }
+      body.pip-body .composer { flex: none; gap: 8px; padding: 10px; }
       body.pip-body #chat-input, body.pip-body #send-btn { height: 44px; }
       #toast {
         position: fixed; left: 50%; bottom: calc(22px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
@@ -442,12 +463,14 @@
         padding: 30px 26px 24px; box-shadow: var(--shadow); text-align: center;
       }
       #gate-form h1 { margin: 0; font-size: 26px; font-weight: 900; letter-spacing: 0.06em; }
-      #gate-input {
+      .gate-field { display: flex; flex-direction: column; gap: 6px; text-align: left; }
+      .gate-lab { font-size: 13px; font-weight: 900; color: var(--ink-soft); padding-left: 4px; }
+      #gate-input, #gate-name-input {
         height: 48px; border: 1.5px solid var(--line); border-radius: 14px;
         background: var(--panel-2); color: var(--ink);
         padding: 0 15px; font-size: 16px; text-align: center; outline: none;
       }
-      #gate-input:focus { border-color: var(--accent); }
+      #gate-input:focus, #gate-name-input:focus { border-color: var(--accent); }
       #gate-input:disabled, #gate-btn:disabled { opacity: 0.55; cursor: default; }
       #gate-btn {
         height: 48px; border: none; border-radius: 14px;
@@ -607,6 +630,7 @@
       @media (prefers-reduced-motion: reduce) {
         .msg { animation: none; }
         #chat-log, #pip-log { scroll-behavior: auto; }
+        .pip-splitter-grip { transition: none; }
       }
     </style>
   </head>
@@ -614,8 +638,14 @@
     <div id="gate-screen" role="dialog" aria-modal="true" aria-label="小聊聊">
       <form id="gate-form">
         <h1>小聊聊</h1>
-        <label class="sr-only" for="gate-input">通關密語</label>
-        <input id="gate-input" type="password" autocomplete="off" aria-label="通關密語" />
+        <div class="gate-field">
+          <label class="gate-lab" for="gate-name-input">暱稱</label>
+          <input id="gate-name-input" type="text" maxlength="8" placeholder="輸入你的暱稱" autocomplete="off" aria-label="暱稱" />
+        </div>
+        <div class="gate-field">
+          <label class="gate-lab" for="gate-input">通關密語</label>
+          <input id="gate-input" type="password" placeholder="輸入通關密語" autocomplete="off" aria-label="通關密語" />
+        </div>
         <button id="gate-btn" type="submit">進入</button>
         <p id="gate-error" role="alert"></p>
       </form>
@@ -636,6 +666,10 @@
           </div>
           <button id="boss-btn" title="老闆鍵：切換成試算表畫面（鍵盤按 ` 或 Esc，再按一次切回）" aria-label="老闆鍵，切換成試算表畫面">📊 老闆鍵 `</button>
         </div>
+
+        <div class="pip-splitter" id="pip-splitter" role="separator" aria-orientation="horizontal"
+             aria-label="調整房間與對話紀錄大小" tabindex="0"
+             title="拖曳調整房間與對話紀錄大小，雙擊恢復預設"><span class="pip-splitter-grip"></span></div>
 
         <div class="pip-log-wrap">
           <div class="pip-log-head">對話紀錄</div>
@@ -872,6 +906,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         : "c" + Date.now() + "-" + Math.random().toString(36).slice(2, 10);
       let baseName = "小明";          // 使用者輸入的暱稱（重複時顯示名自動加尾碼）
       let nameSince = Date.now();     // 目前暱稱的使用起始時間（決定誰保留原名）
+      const NICKNAME_KEY = "office-chatroom-nickname"; // 暱稱只存本機，下次通關畫面預填（不外送）
 
       /* ---------- 資安／隱密性：輸入清理與接收端驗證 ----------
          所有來自其他用戶端的資料（訊息、Presence、Broadcast）都先驗證再顯示：
@@ -1414,6 +1449,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
         Net.initialSyncDone = true;
         syncCharacters();
+        maybeAdjustSpawnOverlap(); // 進房初期出生點與同事重疊時，自動挪到空位一次
       }
 
       /* ---------- 狀態（在線／忙碌／開會中／午休／勿擾） ---------- */
@@ -1436,6 +1472,14 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       try {
         if (localStorage.getItem(PIP_THEME_KEY) === "dark") pipTheme = "dark";
       } catch (e) { /* 預覽環境擋 localStorage 時用預設淺色 */ }
+      /* 浮動視窗房間／對話紀錄高度比例（紀錄佔兩者總高的比例），拖分隔條調整、雙擊恢復預設 */
+      const PIP_SPLIT_KEY = "office-chatroom-pip-split";
+      const PIP_SPLIT_DEFAULT = 0.4; // 預設視窗高 680 時紀錄約 190px，與改版前相同
+      let pipSplitRatio = PIP_SPLIT_DEFAULT;
+      try {
+        const savedSplit = parseFloat(localStorage.getItem(PIP_SPLIT_KEY));
+        if (Number.isFinite(savedSplit) && savedSplit >= 0.05 && savedSplit <= 0.95) pipSplitRatio = savedSplit;
+      } catch (e) { /* 預覽環境擋 localStorage 時用預設比例 */ }
       const delay = (fn, ms) => (pipWindow || window).setTimeout(fn, ms);
 
       /* ---------- 基本常數與工具 ---------- */
@@ -2242,6 +2286,62 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
         return best;
       }
+      /* ---------- 隨機出生（進房時選空位，不要大家疊在同一點） ----------
+         只選地板：pointFree（非障礙）且 surfaceAt 高度為 0（非沙發／坐墊等家具表面），
+         避開房間邊緣；取樣多次，與在場人物距離至少 minDist 就用，否則取距離最遠的候選。 */
+      let spawnAdjustPending = false; // 進房初期：連上 Presence 後若與同事重疊，自動挪一次
+      function randomSpawnPoint(minDist, near) {
+        let best = null, bestNearest = -1;
+        for (let i = 0; i < 80; i++) {
+          const x = near
+            ? clamp(near.x + (Math.random() * 2 - 1) * near.r, 0.7, GRID - 0.7)
+            : 0.7 + Math.random() * (GRID - 1.4);
+          const y = near
+            ? clamp(near.y + (Math.random() * 2 - 1) * near.r, 0.7, GRID - 0.7)
+            : 0.7 + Math.random() * (GRID - 1.4);
+          if (!pointFree(x, y)) continue;
+          const surf = surfaceAt(x, y);
+          if (!surf || surf.z !== 0) continue;
+          let nearest = Infinity;
+          for (const c of characters) {
+            if (c === player) continue;
+            nearest = Math.min(nearest, Math.hypot(c.x - x, c.y - y));
+          }
+          if (nearest >= minDist) return { x, y, nearest };
+          if (nearest > bestNearest) { bestNearest = nearest; best = { x, y, nearest }; }
+        }
+        return best || { x: 5.2, y: 6.2, nearest: Infinity };
+      }
+      function placePlayerAtSpawn() {
+        const p = randomSpawnPoint(1.2);
+        player.x = p.x; player.y = p.y;
+        player.z = 0; player.zTarget = 0; player.zVel = 0;
+        player.path = []; player.moving = false; player.pending = null;
+        spawnAdjustPending = true;
+      }
+      /* 連上 Presence 後的首次同步：若出生點與既有同事距離 < 0.8 格，
+         自己自動挪到附近空位一次並 track 同步；只做這一次，之後不推擠，
+         被抓／移動中不觸發（直接放棄這次調整）。 */
+      function maybeAdjustSpawnOverlap() {
+        if (!spawnAdjustPending || !Net.initialSyncDone) return;
+        spawnAdjustPending = false;
+        if (player.dragged || player.moving || player.path.length) return;
+        let nearest = Infinity;
+        for (const c of characters) {
+          if (c === player) continue;
+          nearest = Math.min(nearest, Math.hypot(c.x - player.x, c.y - player.y));
+        }
+        if (nearest >= 0.8) return;
+        let p = randomSpawnPoint(1.2, { x: player.x, y: player.y, r: 2.2 });
+        if (p.nearest < 0.8) { // 附近太擠就改找全房間最空的位置
+          const far = randomSpawnPoint(1.2);
+          if (far.nearest > p.nearest) p = far;
+        }
+        player.x = p.x; player.y = p.y;
+        player.z = 0; player.zTarget = 0; player.zVel = 0;
+        Net.track(); // 新位置寫進 Presence，別人看到的也是挪好後的位置
+      }
+
       /* 人物目前的視覺高度（站在家具上 / 被拎起時，名字牌與對話框跟著走） */
       const visualZ = (c) => c.z + (c.dragged ? LIFT : 0);
 
@@ -3048,6 +3148,68 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         applyPipTheme();
       });
       applyPipTheme();
+      /* 房間／對話紀錄分隔條（只在浮動視窗顯示）：上下拖曳調整兩區塊高度，
+         房間最小 140px、紀錄最小 80px，composer flex:none 固定不被擠掉。
+         比例存 localStorage，下次開浮動視窗沿用；雙擊恢復預設。 */
+      const pipSplitter = document.getElementById("pip-splitter");
+      const pipLogWrap = document.querySelector(".pip-log-wrap");
+      const PIP_STAGE_MIN = 140, PIP_LOG_MIN = 80;
+      pipSplitter.setAttribute("aria-valuemin", "0");
+      pipSplitter.setAttribute("aria-valuemax", "100");
+      // 房間＋紀錄目前總高 = 可分配高度（composer 與分隔條固定，房間 flex:1 填滿剩下的）
+      const pipSplitAvail = () => stageCard.offsetHeight + pipLogWrap.offsetHeight;
+      const clampPipLogH = (h, avail) =>
+        Math.max(PIP_LOG_MIN, Math.min(h, Math.max(PIP_LOG_MIN, avail - PIP_STAGE_MIN)));
+      function setPipLogH(h, avail, updateRatio) {
+        const logH = clampPipLogH(Math.round(h), avail);
+        stageCol.style.setProperty("--pip-log-h", logH + "px");
+        if (updateRatio && avail > 0) pipSplitRatio = logH / avail;
+        if (avail > 0) pipSplitter.setAttribute("aria-valuenow", String(Math.round((logH / avail) * 100)));
+        resize(); // 房間高度變了，畫布跟著重算（ResizeObserver 也會觸發，這裡確保拖曳當下即時）
+        return logH;
+      }
+      function applyPipSplit() {
+        if (!pipWindow) return;
+        const avail = pipSplitAvail();
+        // 只依比例重分高度，不改比例本身：視窗縮到觸發上下限時，放大後仍回到原比例
+        if (avail > 0) setPipLogH(avail * pipSplitRatio, avail, false);
+      }
+      function savePipSplit() {
+        try { localStorage.setItem(PIP_SPLIT_KEY, String(pipSplitRatio)); } catch (e) { /* 存不了就只影響這次 */ }
+      }
+      let pipDrag = null; // { id, startY, startLogH, avail }
+      pipSplitter.addEventListener("pointerdown", (ev) => {
+        if (!pipWindow || pipDrag) return;
+        pipDrag = { id: ev.pointerId, startY: ev.clientY, startLogH: pipLogWrap.offsetHeight, avail: pipSplitAvail() };
+        try { pipSplitter.setPointerCapture(ev.pointerId); } catch (e) { /* 無 capture 也能拖，只是移出分隔條會停 */ }
+        pipSplitter.classList.add("dragging");
+        ev.preventDefault();
+      });
+      pipSplitter.addEventListener("pointermove", (ev) => {
+        if (!pipDrag || ev.pointerId !== pipDrag.id) return;
+        // 往上拖（clientY 變小）紀錄變大、房間變小；往下拖反之
+        setPipLogH(pipDrag.startLogH - (ev.clientY - pipDrag.startY), pipDrag.avail, true);
+      });
+      function endPipDrag(ev) {
+        if (!pipDrag || ev.pointerId !== pipDrag.id) return;
+        pipDrag = null;
+        pipSplitter.classList.remove("dragging");
+        savePipSplit();
+      }
+      pipSplitter.addEventListener("pointerup", endPipDrag);
+      pipSplitter.addEventListener("pointercancel", endPipDrag);
+      pipSplitter.addEventListener("dblclick", () => {
+        if (!pipWindow) return;
+        pipSplitRatio = PIP_SPLIT_DEFAULT;
+        try { localStorage.removeItem(PIP_SPLIT_KEY); } catch (e) { /* 預覽環境擋 localStorage */ }
+        applyPipSplit();
+      });
+      pipSplitter.addEventListener("keydown", (ev) => {
+        if (!pipWindow || (ev.key !== "ArrowUp" && ev.key !== "ArrowDown")) return;
+        ev.preventDefault();
+        setPipLogH(pipLogWrap.offsetHeight + (ev.key === "ArrowUp" ? 16 : -16), pipSplitAvail(), true);
+        savePipSplit();
+      });
       const toastEl = document.getElementById("toast");
       let toastTimer = 0;
       function showToast(text) {
@@ -3114,13 +3276,15 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         // 原頁面留一個占位說明，聊天室本體移入浮動視窗
         appEl.insertBefore(pipPlaceholder, sidebarEl);
         win.document.body.appendChild(stageCol);
+        applyPipSplit(); // 沿用上次拖曳的房間／對話紀錄高度比例
         // 對話紀錄先帶入目前的聊天歷史，再捲到最新一則
         pipLogEl.innerHTML = logEl.innerHTML;
         win.requestAnimationFrame(() => { pipLogEl.scrollTop = pipLogEl.scrollHeight; });
         updatePipLabels();
         win.addEventListener("keydown", onKeyDown);
         win.addEventListener("keyup", onKeyUp);
-        win.addEventListener("resize", resize);
+        // 浮動視窗本身被拉大拉小時，依比例重分房間／紀錄高度（上下限照樣守住）
+        win.addEventListener("resize", () => { applyPipSplit(); resize(); });
         win.addEventListener("pagehide", () => restoreFromPip());
         setRafWin(win);
         win.requestAnimationFrame(() => { resize(); });
@@ -3659,12 +3823,26 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         Net.profileChanged();
       });
       const nameInput = document.getElementById("name-input");
+      const gateNameInput = document.getElementById("gate-name-input"); // 通關畫面暱稱框（進房前先設定）
+      // 預填上次暱稱並先套用（同分頁重新整理直接進房時，Presence 一開始就是這個暱稱）；
+      // 無紀錄時通關畫面留空，placeholder 提示填寫，空的進房用「小明」
+      try {
+        const savedNickname = cleanNickname(localStorage.getItem(NICKNAME_KEY), 8);
+        if (savedNickname) {
+          gateNameInput.value = savedNickname;
+          nameInput.value = savedNickname;
+          baseName = savedNickname;
+          player.name = savedNickname;
+          nameSince = Date.now();
+        }
+      } catch (e) { /* 預覽環境擋 localStorage 時留空 */ }
       nameInput.addEventListener("input", () => {
         const cleaned = cleanText(nameInput.value, 8).replace(/[<>]/g, "");
         if (cleaned !== nameInput.value) nameInput.value = cleaned;
         baseName = cleaned.trim() || "小明";
         player.name = baseName; // 若與在場真人重複，Presence 同步時自動加尾碼
         nameSince = Date.now();
+        try { localStorage.setItem(NICKNAME_KEY, baseName); } catch (e) { /* 存不了就只影響下次預填 */ }
         renderPresence();
         Net.profileChanged();
       });
@@ -3742,11 +3920,18 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         for (const c of characters) c.bubble = null;
         // 暱稱重置；只移除本站自己的 localStorage 鍵（同網域有其他專案，不可全清）
         nameInput.value = "小明";
+        gateNameInput.value = "";
         baseName = "小明";
         player.name = "小明";
         nameSince = Date.now();
-        try { localStorage.removeItem(PIP_THEME_KEY); } catch (e) { /* 預覽環境擋 localStorage */ }
+        try {
+          localStorage.removeItem(PIP_THEME_KEY);
+          localStorage.removeItem(PIP_SPLIT_KEY);
+          localStorage.removeItem(NICKNAME_KEY);
+        } catch (e) { /* 預覽環境擋 localStorage */ }
         pipTheme = "light";
+        pipSplitRatio = PIP_SPLIT_DEFAULT;
+        stageCol.style.removeProperty("--pip-log-h");
         applyPipTheme();
         renderPresence();
         addLog(null, "已離開並清除本機畫面紀錄。重新輸入密語可再次進入。", "system");
@@ -3778,6 +3963,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       function enterRoom() {
         if (!roomStarted) {
           roomStarted = true;
+          placePlayerAtSpawn(); // 隨機空位出生（單人／預覽也一樣），位置進 Presence profilePayload
           if (gatePreviewOnly) {
             setNetStatus("offline");
             addLog(null, "預覽模式（未連線）：房間只有你，訊息只會顯示在自己的畫面", "system");
@@ -3810,9 +3996,22 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         gateError.textContent = gateCryptoAvailable
           ? "" : "此環境無法驗證密語，僅供預覽（不會連線）。";
         gateScreen.classList.remove("hidden");
-        gateInput.focus();
+        // 先暱稱再密語：暱稱還沒填就先聚焦暱稱框，已預填就直接聚焦密語框
+        (gateNameInput.value ? gateInput : gateNameInput).focus();
         appEl.inert = true;
         appEl.setAttribute("aria-hidden", "true");
+      }
+      // 進房前把通關畫面的暱稱套用好，Presence 一開始就是這個暱稱，不會先以「小明」上線再改名；
+      // 清洗後為空用「小明」。密語錯誤時不呼叫這裡，暱稱欄位內容保留不清空。
+      function applyGateNickname() {
+        const nickname = cleanNickname(gateNameInput.value, 8) || "小明";
+        gateNameInput.value = nickname;
+        nameInput.value = nickname;
+        baseName = nickname;
+        player.name = nickname;
+        nameSince = Date.now();
+        try { localStorage.setItem(NICKNAME_KEY, nickname); } catch (e) { /* 存不了就只影響下次預填 */ }
+        renderPresence();
       }
       gateForm.addEventListener("submit", async (ev) => {
         ev.preventDefault();
@@ -3820,6 +4019,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (!gateCryptoAvailable) {
           // 非安全環境無法驗證：允許預覽，但不連 Supabase、不存解鎖狀態
           gatePreviewOnly = true;
+          applyGateNickname();
           unlockRoom(false);
           return;
         }
@@ -3832,6 +4032,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (ok) {
           gateFailures = 0;
           gateBtn.disabled = false;
+          applyGateNickname(); // 解鎖進房前先套用暱稱，Presence 直接以此上線
           unlockRoom(true);
           return;
         }
