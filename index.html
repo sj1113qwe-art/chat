@@ -1103,6 +1103,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         async sendMessage(text) {
           if (!this.connected || !this.client) return;
           const gen = this.sessionGen;
+          const ownToken = registerOwnMessage(player.name, text); // 未讀計數排除自己送出的
           try {
             const { data, error } = await this.client
               .from("messages")
@@ -1113,6 +1114,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
             if (gen !== this.sessionGen) return; // 已離開並清除，不再寫回畫面
             onRemoteMessage(data); // 與即時推送去重，只顯示一次
           } catch (e) {
+            unregisterOwnMessage(ownToken);
             if (gen !== this.sessionGen) return;
             addLog(player, text);
             showToast("訊息送出失敗，網路可能中斷了；這則只顯示在你的畫面。");
@@ -1261,6 +1263,31 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         addLog(c, row.text, undefined, { time: row.created_at });
         return true;
       }
+      /* 自己送出的訊息登記：insert 回傳與即時推送誰先到都只顯示一次（seenMsgIds 去重），
+         未讀計數靠這份登記排除自己；同名同事的訊息不會被誤判（暱稱＋內容＋時效三重比對） */
+      const ownPendingMessages = [];
+      function registerOwnMessage(nickname, text) {
+        const token = { nickname, text, at: Date.now() };
+        ownPendingMessages.push(token);
+        while (ownPendingMessages.length > 20) ownPendingMessages.shift();
+        return token;
+      }
+      function unregisterOwnMessage(token) {
+        const i = ownPendingMessages.indexOf(token);
+        if (i >= 0) ownPendingMessages.splice(i, 1);
+      }
+      function consumeOwnMessage(row) {
+        const now = Date.now();
+        for (let i = ownPendingMessages.length - 1; i >= 0; i--) {
+          const t = ownPendingMessages[i];
+          if (now - t.at > 20000) { ownPendingMessages.splice(i, 1); continue; }
+          if (t.nickname === row.nickname && t.text === row.text) {
+            ownPendingMessages.splice(i, 1);
+            return true;
+          }
+        }
+        return false;
+      }
       function onRemoteMessage(rawRow) {
         if (!rawRow || rawRow.id == null) return;
         if (!Net.historyReady) { Net.pendingLive.push(rawRow); return; }
@@ -1268,6 +1295,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         Net.seenMsgIds.add(rawRow.id);
         const row = sanitizeMessageRow(rawRow);
         if (!row) return;
+        // 即時新訊息（非歷史、非系統）：非自己送出且沒在看畫面時計未讀
+        if (!consumeOwnMessage(row)) noteIncomingMessage();
         const c = charByName(row.nickname);
         if (c) {
           c.back = false;
@@ -2916,27 +2945,146 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       new ResizeObserver(resize).observe(stageCard);
       resize();
 
-      /* ---------- 老闆鍵：瞬間切換成試算表畫面 ---------- */
-      const bossScreen = document.getElementById("boss-screen");
+      /* ---------- 未讀提醒：頁籤 (n)＋favicon 徽章＋浮動視窗標題閃爍 ----------
+         瀏覽器沒有讓工作列閃爍的 API，改用標題交替＋圖示徽章提醒（像 LINE 亮圖示）；
+         不要求 Notification 權限、不搶 focus。狀態機：
+         - 沒在看（主分頁隱藏／未聚焦，且浮動視窗也未聚焦，或老闆模式中）收到同事訊息 → 未讀 +1
+         - 主分頁標題：老闆模式維持 Excel 偽裝（未讀先累計，關閉後顯示 (n)）；
+           隱藏且有未讀顯示 (n) 小聊聊、隱藏無未讀維持 Excel 偽裝；可見有未讀 (n)、無未讀小聊聊
+         - 浮動視窗開著且未聚焦：標題每秒交替「(n) 🔔 小聊聊」↔「小聊聊」，favicon 徽章同步閃
+         - 回主分頁可見＋聚焦、點／聚焦浮動視窗、或在主頁面操作 → 未讀歸零、停止閃爍、圖示恢復 */
       const chatTitle = document.title; // 小聊聊
       const BOSS_TITLE = "2026_Q4_部門預算彙總.xlsx - Excel";
       let bossMode = false;
+      let unreadCount = 0;
+      let bossClosedAt = 0;
+      let pipFlashTimer = null, pipFlashWin = null, pipFlashOn = false;
+      const unreadLabel = () => (unreadCount > 99 ? "99+" : String(unreadCount));
+
+      /* 動態 favicon：canvas 畫圓形圖示，有未讀時右上加紅色數字徽章 */
+      function drawFavicon(withBadge) {
+        try {
+          const cv = document.createElement("canvas");
+          cv.width = cv.height = 64;
+          const g = cv.getContext("2d");
+          g.fillStyle = "#177e70";
+          g.beginPath(); g.arc(32, 32, 30, 0, Math.PI * 2); g.fill();
+          g.fillStyle = "#ffffff";
+          g.font = "900 34px 'PingFang TC','Microsoft JhengHei','Noto Sans TC',sans-serif";
+          g.textAlign = "center"; g.textBaseline = "middle";
+          g.fillText("聊", 32, 34);
+          if (withBadge) {
+            g.fillStyle = "#e5484d";
+            g.beginPath(); g.arc(47, 17, 16, 0, Math.PI * 2); g.fill();
+            g.strokeStyle = "#ffffff"; g.lineWidth = 3; g.stroke();
+            g.fillStyle = "#ffffff";
+            const label = unreadLabel();
+            g.font = "900 " + (label.length > 2 ? 15 : label.length > 1 ? 19 : 22) + "px sans-serif";
+            g.fillText(label, 47, 18);
+          }
+          return cv.toDataURL("image/png");
+        } catch (e) { return null; }
+      }
+      function setFavicon(doc, href) {
+        if (!doc || !href) return;
+        let link = doc.querySelector('link[rel="icon"]');
+        if (!link) {
+          link = doc.createElement("link");
+          link.rel = "icon";
+          doc.head.appendChild(link);
+        }
+        if (link.getAttribute("href") !== href) link.setAttribute("href", href);
+      }
+      const BLANK_FAVICON = "data:,"; // 偽裝時維持原本無圖示，不露餡
+
+      function isReadingChat() {
+        if (pipWindow && pipWindow.document.hasFocus()) return true;
+        return !bossMode && !document.hidden && document.hasFocus();
+      }
+      function stopPipFlash() {
+        if (pipFlashTimer != null && pipFlashWin) pipFlashWin.clearInterval(pipFlashTimer);
+        pipFlashTimer = null; pipFlashWin = null; pipFlashOn = false;
+      }
+      function renderUnread() {
+        // 主分頁標題與圖示
+        if (bossMode) {
+          document.title = BOSS_TITLE;
+          setFavicon(document, BLANK_FAVICON);
+        } else if (unreadCount > 0) {
+          document.title = "(" + unreadLabel() + ") " + chatTitle;
+          setFavicon(document, drawFavicon(true));
+        } else if (document.hidden) {
+          document.title = BOSS_TITLE; // 隱藏且無未讀：維持 Excel 偽裝
+          setFavicon(document, BLANK_FAVICON);
+        } else {
+          document.title = chatTitle;
+          setFavicon(document, drawFavicon(false));
+        }
+        // 浮動視窗：未讀且未聚焦才閃；聚焦／歸零就停並恢復
+        if (!pipWindow) { stopPipFlash(); return; }
+        const pipDoc = pipWindow.document;
+        if (unreadCount > 0 && !pipDoc.hasFocus()) {
+          pipDoc.title = pipFlashOn ? "(" + unreadLabel() + ") 🔔 " + chatTitle : chatTitle;
+          setFavicon(pipDoc, drawFavicon(pipFlashOn));
+          if (pipFlashTimer == null) {
+            pipFlashWin = pipWindow;
+            pipFlashTimer = pipWindow.setInterval(() => {
+              pipFlashOn = !pipFlashOn;
+              renderUnread();
+            }, 1000);
+          }
+        } else {
+          stopPipFlash();
+          pipDoc.title = chatTitle;
+          setFavicon(pipDoc, drawFavicon(false));
+        }
+      }
+      function noteIncomingMessage() {
+        if (isReadingChat()) return; // 正看著畫面（主頁或浮動視窗）不累計
+        unreadCount++;
+        pipFlashOn = true; // 第一閃立刻亮，不等一秒
+        renderUnread();
+      }
+      function clearUnread() {
+        if (!unreadCount && pipFlashTimer == null) { renderUnread(); return; }
+        unreadCount = 0;
+        stopPipFlash();
+        renderUnread();
+      }
+      /* 回到主分頁閱讀（可見＋聚焦、非老闆模式）→ 歸零；
+         老闆鍵剛關閉的瞬間不歸零，讓 (n) 先顯示，下一次操作才清 */
+      function maybeClearUnreadFromMain() {
+        if (!unreadCount) return;
+        if (bossMode || document.hidden || !document.hasFocus()) return;
+        if (performance.now() - bossClosedAt < 600) return;
+        clearUnread();
+      }
+      window.addEventListener("focus", maybeClearUnreadFromMain);
+      document.addEventListener("pointerdown", maybeClearUnreadFromMain);
+      document.addEventListener("keydown", maybeClearUnreadFromMain);
+      renderUnread(); // 初始圖示（預設圓形圖示）
+
+      /* ---------- 老闆鍵：瞬間切換成試算表畫面 ---------- */
+      const bossScreen = document.getElementById("boss-screen");
       function setBossMode(on) {
         bossMode = on;
         bossScreen.classList.toggle("on", on);
         bossScreen.setAttribute("aria-hidden", String(!on));
-        document.title = on ? BOSS_TITLE : chatTitle;
+        if (!on) bossClosedAt = performance.now();
+        renderUnread(); // 老闆模式維持 Excel 標題；關閉後若有未讀顯示 (n)
         keys.clear();
         if (on && typeof cancelPress === "function") cancelPress(); // 拖到一半切老闆鍵：先把人放下
         if (on && document.activeElement) document.activeElement.blur();
         if (!on) Net.maybeReconnectNow(); // 切回聊天室：若已斷線立刻重連，已連線補 track
       }
-      /* 分頁隱藏時標題偽裝成試算表檔名（含密語畫面）；回到可見且不在老闆模式時恢復 */
+      /* 分頁隱藏：有未讀顯示 (n) 小聊聊提醒，無未讀維持 Excel 偽裝（含密語畫面）；
+         回到可見且聚焦視為已讀歸零，回到可見未聚焦保留 (n) */
       document.addEventListener("visibilitychange", () => {
         if (document.hidden) {
-          document.title = BOSS_TITLE;
+          renderUnread();
         } else {
-          if (!bossMode) document.title = chatTitle;
+          maybeClearUnreadFromMain();
+          renderUnread();
           // 回到前景：背景期間心跳／track 被節流可能已被踢掉，未連線立刻重連
           Net.maybeReconnectNow();
         }
@@ -3269,7 +3417,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
         pipWindow = win;
         win.document.documentElement.lang = "zh-Hant";
-        win.document.title = "小聊聊";
+        win.document.title = chatTitle;
         copyStylesTo(win.document);
         win.document.body.className = "pip-body";
         applyPipTheme(); // 沿用上次的深淺色選擇（預設淺色）
@@ -3286,16 +3434,24 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         // 浮動視窗本身被拉大拉小時，依比例重分房間／紀錄高度（上下限照樣守住）
         win.addEventListener("resize", () => { applyPipSplit(); resize(); });
         win.addEventListener("pagehide", () => restoreFromPip());
+        // 浮動視窗未讀提醒：聚焦或點一下視為已讀，停止閃爍歸零；
+        // 失焦時若已有未讀，重新開始閃爍
+        win.addEventListener("focus", () => clearUnread());
+        win.document.addEventListener("pointerdown", () => clearUnread());
+        win.addEventListener("blur", () => renderUnread());
         setRafWin(win);
         win.requestAnimationFrame(() => { resize(); });
         win.focus();
+        clearUnread(); // 開浮動視窗就是要看聊天，視為已讀（同時給 PiP 文件預設 favicon）
         const input = document.getElementById("chat-input");
         if (input) input.focus();
         addLog(null, "聊天室已開成浮動視窗，切換分頁也看得到；按 ` 老闆鍵可立刻隱藏", "system");
       }
       function restoreFromPip() {
         if (!pipWindow) return;
+        stopPipFlash();
         pipWindow = null;
+        renderUnread(); // 浮動視窗收起後，未讀改由主分頁標題／圖示提醒
         appEl.insertBefore(stageCol, sidebarEl);
         pipPlaceholder.remove();
         updatePipLabels();
@@ -3905,6 +4061,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         }
         // 收起浮動視窗、放下拖曳中的人物
         if (pipWindow) closePip();
+        unreadCount = 0; stopPipFlash(); renderUnread();
         if (press) cancelPress();
         if (player.dragged) endGrab(player, { remote: true });
         draggerId = null;
