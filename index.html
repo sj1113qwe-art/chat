@@ -4407,7 +4407,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
          程式碼只存 SHA-256 hash，不存密語明文；解鎖狀態只存 sessionStorage
          （存 hash 當 token），同分頁重新整理不用重打，關分頁後要重打。
          未解鎖前不呼叫 Net.join：不連 Supabase、不載歷史、不 Presence 上線。 */
-      const GATE_HASH = "3aa056e060da047a47f8a86b62437ab9d0d6114376963906dc338d38a2911ecc";
+      const GATE_HASH = "9f2a1bf97eba6d34789f272805468df55a07aad62435c43da64daa425eede858";
       const GATE_KEY = "office-chatroom-gate";
       const gateScreen = document.getElementById("gate-screen");
       const gateForm = document.getElementById("gate-form");
