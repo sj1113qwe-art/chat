@@ -182,15 +182,16 @@
       }
       /* ---------- 浮動視窗深淺色（預設淺色，辦公室角落不突兀；主頁面不受影響） ---------- */
       .hud-btns { display: flex; gap: 8px; align-items: center; }
-      #pip-theme-btn {
+      /* 深淺色與最小化按鈕只在浮動視窗內顯示（主頁面不顯示） */
+      #pip-theme-btn, #pip-min-btn {
         display: none; pointer-events: auto;
         width: 38px; height: 38px; border-radius: 999px; border: none;
-        font-size: 17px; line-height: 1;
+        font-size: 17px; line-height: 1; font-weight: 900;
         align-items: center; justify-content: center;
         transition: transform 0.12s ease, filter 0.12s ease;
       }
-      #pip-theme-btn:hover { filter: brightness(1.06); }
-      #pip-theme-btn:active { transform: scale(0.92); }
+      #pip-theme-btn:hover, #pip-min-btn:hover { filter: brightness(1.06); }
+      #pip-theme-btn:active, #pip-min-btn:active { transform: scale(0.92); }
       body.pip-body {
         padding: 10px; height: 100dvh;
         color-scheme: light;
@@ -222,13 +223,13 @@
         --shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
       }
       body.pip-body .stage-col { height: 100%; gap: 10px; }
-      body.pip-body #pip-theme-btn {
+      body.pip-body #pip-theme-btn, body.pip-body #pip-min-btn {
         display: inline-flex;
         background: rgba(255, 255, 255, 0.9); color: #22303a;
         border: 1px solid var(--line);
         box-shadow: 0 4px 14px rgba(31, 45, 55, 0.12);
       }
-      body.pip-body.pip-dark #pip-theme-btn {
+      body.pip-body.pip-dark #pip-theme-btn, body.pip-body.pip-dark #pip-min-btn {
         background: rgba(8, 32, 29, 0.62); color: #eaf5f1;
         border-color: rgba(255, 255, 255, 0.16);
         box-shadow: 0 6px 18px rgba(5, 25, 22, 0.35);
@@ -303,6 +304,42 @@
       #pip-log .msg .text { font-size: 13.5px; padding: 7px 10px; }
       body.pip-body .composer { flex: none; gap: 8px; padding: 10px; }
       body.pip-body #chat-input, body.pip-body #send-btn { height: 44px; }
+      /* 浮動視窗最小化：瀏覽器不能用程式把 PiP 最小化到工作列，改收起成一條小列
+         （💬 小聊聊＋連線狀態點＋未讀徽章＋展開鈕），點小列任意處展開；
+         顏色走 --panel/--ink/--line 等變數，深淺色都可讀 */
+      .pip-mini-bar { display: none; }
+      body.pip-body.pip-min .stage-card,
+      body.pip-body.pip-min .pip-splitter,
+      body.pip-body.pip-min .pip-log-wrap,
+      body.pip-body.pip-min .composer { display: none; }
+      body.pip-body.pip-min .pip-mini-bar {
+        display: flex; align-items: center; gap: 8px;
+        flex: none; min-height: 46px; padding: 6px 8px 6px 14px;
+        background: var(--panel); color: var(--ink);
+        border: 1px solid var(--line); border-radius: 14px;
+        box-shadow: var(--shadow);
+        cursor: pointer; user-select: none; -webkit-user-select: none;
+        outline: none;
+      }
+      body.pip-body.pip-min .pip-mini-bar:focus-visible { box-shadow: inset 0 0 0 1.5px var(--accent); }
+      .pip-mini-title { font-size: 15px; font-weight: 900; letter-spacing: 0.02em; white-space: nowrap; }
+      .pip-mini-dot { width: 9px; height: 9px; border-radius: 50%; background: #e8d44d; flex: none; }
+      .pip-mini-badge {
+        flex: none; min-width: 20px; height: 20px; padding: 0 6px;
+        border-radius: 999px; background: #e5484d; color: #ffffff;
+        font-size: 12px; font-weight: 900; line-height: 20px; text-align: center;
+      }
+      .pip-mini-badge[hidden] { display: none; }
+      #pip-expand-btn {
+        margin-left: auto; flex: none;
+        width: 38px; height: 38px; border-radius: 999px;
+        border: 1px solid var(--line); background: var(--panel-2); color: var(--ink);
+        font-size: 16px; line-height: 1;
+        display: inline-flex; align-items: center; justify-content: center;
+        transition: transform 0.12s ease, filter 0.12s ease;
+      }
+      #pip-expand-btn:hover { filter: brightness(1.06); }
+      #pip-expand-btn:active { transform: scale(0.92); }
       #toast {
         position: fixed; left: 50%; bottom: calc(22px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
         transform: translate(-50%, 16px); z-index: 10000;
@@ -652,6 +689,14 @@
     </div>
     <div class="app">
       <main class="stage-col">
+        <!-- 浮動視窗最小化小列：只在 PiP 收起時顯示，點任意處展開 -->
+        <div class="pip-mini-bar" id="pip-mini-bar" role="button" tabindex="0"
+             title="展開浮動視窗" aria-label="展開浮動視窗">
+          <span class="pip-mini-title">💬 小聊聊</span>
+          <span class="pip-mini-dot" id="pip-mini-dot" title="連線中…"></span>
+          <span class="pip-mini-badge" id="pip-mini-badge" hidden></span>
+          <button id="pip-expand-btn" type="button" title="展開" aria-label="展開浮動視窗">⤢</button>
+        </div>
         <div class="stage-card" id="stage-card">
           <canvas id="scene" aria-label="2.5D 房間，點地板讓小人物走過去，按住人物可以抓取拖放到任何地方"></canvas>
           <div class="hud">
@@ -659,6 +704,7 @@
             <span class="hud-right">
               <span class="pill hint" id="hint">點地板走過去 · 按住人物抓起來亂放 · 按 ` 老闆鍵</span>
               <span class="hud-btns">
+                <button id="pip-min-btn" title="最小化" aria-label="最小化浮動視窗">－</button>
                 <button id="pip-theme-btn" title="切換深色" aria-label="切換浮動視窗深色">🌙</button>
                 <button id="pip-btn" title="把聊天室開成浮在最上層的小視窗（Chrome / Edge）">🪟 浮動視窗</button>
               </span>
@@ -974,6 +1020,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         } else {
           badge.textContent = "連線中…";
           dot.style.background = "#e8d44d";
+        }
+        // 浮動視窗最小化小列的連線狀態點，跟左上膠囊同色
+        const miniDot = document.getElementById("pip-mini-dot");
+        if (miniDot) {
+          miniDot.style.background = state === "online" ? "#5fd68a" : state === "offline" ? "#e8a13a" : "#e8d44d";
+          miniDot.title = state === "online" ? "即時多人連線中" : state === "offline" ? "未連線" : "連線中…";
         }
         if (typeof renderPresence === "function") renderPresence();
       }
@@ -1493,6 +1545,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
 
       /* 浮動視窗（Document PiP）狀態；計時器走目前可見的視窗，避免切分頁被節流 */
       let pipWindow = null;
+      let pipMinimized = false;    // 浮動視窗收起成小列（瀏覽器不能程式最小化 PiP 到工作列）
+      let pipSizeBeforeMin = null; // 收起前的視窗尺寸 { w, h }，展開時還原
       let unlocked = false;        // 通關密語解鎖前：不連線、不載歷史、房間不可見
       let gatePreviewOnly = false; // crypto.subtle 不可用時的預覽（不連 Supabase，房間只有自己）
       /* 浮動視窗深淺色：預設淺色，記住上次選擇（主頁面維持原樣） */
@@ -2998,7 +3052,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
       const BLANK_FAVICON = "data:,"; // 偽裝時維持原本無圖示，不露餡
 
       function isReadingChat() {
-        if (pipWindow && pipWindow.document.hasFocus()) return true;
+        // 浮動視窗收起成小列時不算在看：新訊息照樣累計未讀、徽章提醒
+        if (pipWindow && !pipMinimized && pipWindow.document.hasFocus()) return true;
         return !bossMode && !document.hidden && document.hasFocus();
       }
       function stopPipFlash() {
@@ -3006,6 +3061,12 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         pipFlashTimer = null; pipFlashWin = null; pipFlashOn = false;
       }
       function renderUnread() {
+        // 浮動視窗最小化小列的未讀徽章（有未讀才顯示數字）
+        const miniBadge = document.getElementById("pip-mini-badge");
+        if (miniBadge) {
+          miniBadge.hidden = unreadCount === 0;
+          miniBadge.textContent = unreadCount > 0 ? unreadLabel() : "";
+        }
         // 主分頁標題與圖示
         if (bossMode) {
           document.title = BOSS_TITLE;
@@ -3020,10 +3081,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           document.title = chatTitle;
           setFavicon(document, drawFavicon(false));
         }
-        // 浮動視窗：未讀且未聚焦才閃；聚焦／歸零就停並恢復
+        // 浮動視窗：未讀且（未聚焦或收起成小列）才閃；展開聚焦／歸零就停並恢復
         if (!pipWindow) { stopPipFlash(); return; }
         const pipDoc = pipWindow.document;
-        if (unreadCount > 0 && !pipDoc.hasFocus()) {
+        if (unreadCount > 0 && (!pipDoc.hasFocus() || pipMinimized)) {
           pipDoc.title = pipFlashOn ? "(" + unreadLabel() + ") 🔔 " + chatTitle : chatTitle;
           setFavicon(pipDoc, drawFavicon(pipFlashOn));
           if (pipFlashTimer == null) {
@@ -3401,6 +3462,43 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           ? "老闆鍵：收起浮動視窗並切成試算表（鍵盤按 ` 或 Esc）"
           : "老闆鍵：切換成試算表畫面（鍵盤按 ` 或 Esc，再按一次切回）";
       }
+      /* 浮動視窗最小化：瀏覽器不能用程式把 PiP 最小化到工作列，
+         改收起成一條小列（💬 小聊聊＋連線點＋未讀徽章＋展開鈕），
+         並嘗試把視窗高度縮到約 90px；縮不了就維持原尺寸只收內容。
+         收起期間新訊息照樣累計未讀（isReadingChat 不算在看），
+         小列徽章＋標題閃爍提醒；點小列任意處或展開鈕恢復並清未讀。 */
+      const pipMinBtn = document.getElementById("pip-min-btn");
+      const pipMiniBar = document.getElementById("pip-mini-bar");
+      function minimizePip() {
+        if (!pipWindow || pipMinimized) return;
+        pipMinimized = true;
+        pipSizeBeforeMin = { w: pipWindow.outerWidth, h: pipWindow.outerHeight };
+        pipWindow.document.body.classList.add("pip-min");
+        try { pipWindow.resizeTo(pipSizeBeforeMin.w, 90); } catch (e) { /* 縮不了就只收內容 */ }
+        renderUnread();
+      }
+      function expandPip() {
+        if (!pipWindow || !pipMinimized) return;
+        pipMinimized = false;
+        pipWindow.document.body.classList.remove("pip-min");
+        if (pipSizeBeforeMin) {
+          try { pipWindow.resizeTo(pipSizeBeforeMin.w, pipSizeBeforeMin.h); } catch (e) { /* 還原不了就維持現尺寸 */ }
+          pipSizeBeforeMin = null;
+        }
+        applyPipSplit(); resize();
+        pipWindow.requestAnimationFrame(() => {
+          applyPipSplit(); resize();
+          pipLogEl.scrollTop = pipLogEl.scrollHeight;
+        });
+        clearUnread(); // 展開就是要看聊天，未讀歸零、停止閃爍
+        const input = document.getElementById("chat-input");
+        if (input) input.focus();
+      }
+      pipMinBtn.addEventListener("click", minimizePip);
+      pipMiniBar.addEventListener("click", expandPip); // 展開鈕的點擊也會冒泡到這裡
+      pipMiniBar.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); expandPip(); }
+      });
       async function openPip() {
         if (!unlocked) { showToast("請先輸入通關密語。"); return; }
         if (pipWindow) { pipWindow.focus(); return; }
@@ -3416,6 +3514,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
           return;
         }
         pipWindow = win;
+        pipMinimized = false; pipSizeBeforeMin = null; // 每次開浮動視窗都是完整畫面
         win.document.documentElement.lang = "zh-Hant";
         win.document.title = chatTitle;
         copyStylesTo(win.document);
@@ -3435,9 +3534,10 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         win.addEventListener("resize", () => { applyPipSplit(); resize(); });
         win.addEventListener("pagehide", () => restoreFromPip());
         // 浮動視窗未讀提醒：聚焦或點一下視為已讀，停止閃爍歸零；
-        // 失焦時若已有未讀，重新開始閃爍
-        win.addEventListener("focus", () => clearUnread());
-        win.document.addEventListener("pointerdown", () => clearUnread());
+        // 失焦時若已有未讀，重新開始閃爍。收起成小列時不歸零，
+        // 等點小列展開才清（不然點工作列聚焦就把徽章弄丟）
+        win.addEventListener("focus", () => { if (!pipMinimized) clearUnread(); });
+        win.document.addEventListener("pointerdown", () => { if (!pipMinimized) clearUnread(); });
         win.addEventListener("blur", () => renderUnread());
         setRafWin(win);
         win.requestAnimationFrame(() => { resize(); });
@@ -3451,6 +3551,7 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
         if (!pipWindow) return;
         stopPipFlash();
         pipWindow = null;
+        pipMinimized = false; pipSizeBeforeMin = null; // 關閉／老闆鍵收起／離開清除後，下次開是完整畫面
         renderUnread(); // 浮動視窗收起後，未讀改由主分頁標題／圖示提醒
         appEl.insertBefore(stageCol, sidebarEl);
         pipPlaceholder.remove();
