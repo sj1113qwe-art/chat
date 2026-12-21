@@ -117,6 +117,24 @@
           if (sessionStorage.getItem('visit-logged')) return;
           sessionStorage.setItem('visit-logged', '1');
         } catch (e) { /* sessionStorage unavailable; still log once per load */ }
+        function deviceCode() {
+          try {
+            var code = localStorage.getItem('xiaoliaoliao-device');
+            if (!code || !/^[a-z0-9]{8}$/.test(code)) {
+              var chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
+              code = '';
+              if (window.crypto && crypto.getRandomValues) {
+                var buf = new Uint8Array(8);
+                crypto.getRandomValues(buf);
+                for (var i = 0; i < 8; i++) code += chars.charAt(buf[i] % chars.length);
+              } else {
+                for (var j = 0; j < 8; j++) code += chars.charAt(Math.floor(Math.random() * chars.length));
+              }
+              localStorage.setItem('xiaoliaoliao-device', code);
+            }
+            return code;
+          } catch (e) { return null; }
+        }
         fetch('https://api.ipify.org?format=json')
           .then(function (r) { return r.json(); })
           .then(function (d) {
@@ -129,7 +147,7 @@
                 'Authorization': 'Bearer ' + key,
                 'Content-Type': 'application/json'
               },
-              body: JSON.stringify({ ip: d.ip })
+              body: JSON.stringify({ ip: d.ip, device: deviceCode() })
             });
           })
           .catch(function () { /* silent */ });
