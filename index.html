@@ -111,5 +111,29 @@
       <h1>小聊聊已搬遷至新網站囉</h1>
       <a class="go" href="https://jinchengwu666.github.io/chat/">前往新網站 →</a>
     </main>
+    <script>
+      (function () {
+        try {
+          if (sessionStorage.getItem('visit-logged')) return;
+          sessionStorage.setItem('visit-logged', '1');
+        } catch (e) { /* sessionStorage unavailable; still log once per load */ }
+        fetch('https://api.ipify.org?format=json')
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (!d || !d.ip) return;
+            var key = 'sb_publishable_86tMogU7Mp1l7V-tQBHDiQ_r09fBgEc';
+            return fetch('https://uqqkmgrmylwvvtmvyysg.supabase.co/rest/v1/visits', {
+              method: 'POST',
+              headers: {
+                'apikey': key,
+                'Authorization': 'Bearer ' + key,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({ ip: d.ip })
+            });
+          })
+          .catch(function () { /* silent */ });
+      })();
+    </script>
   </body>
 </html>
