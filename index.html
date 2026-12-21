@@ -14,11 +14,7 @@
         --bg: #e8e6f0;
         --card: #ffffff;
         --ink: #2b2a3a;
-        --ink-soft: #6b6880;
         --line: #d9d6e8;
-        --accent: #6c5aa8;
-        --accent-soft: #efeaff;
-        --warm: #d98a4b;
         --shadow: 0 20px 50px rgba(52, 44, 92, 0.16);
       }
       @media (prefers-color-scheme: dark) {
@@ -26,11 +22,7 @@
           --bg: #171622;
           --card: #232133;
           --ink: #f1eefc;
-          --ink-soft: #b3aed0;
           --line: #3a3754;
-          --accent: #b8a6ec;
-          --accent-soft: #2e2a4a;
-          --warm: #e8a86a;
           --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
         }
       }
@@ -52,104 +44,26 @@
         border: 1px solid var(--line);
         border-radius: 24px;
         box-shadow: var(--shadow);
-        padding: 40px 34px 34px;
+        padding: 44px 34px;
         text-align: center;
       }
-      .art {
-        width: 168px;
-        max-width: 60vw;
-        height: auto;
-        margin: 0 auto 8px;
-        display: block;
-      }
-      .tag {
-        display: inline-block;
-        margin: 10px 0 0;
-        padding: 5px 13px;
-        border-radius: 999px;
-        background: var(--accent-soft);
-        color: var(--accent);
-        font-size: 13px;
-        font-weight: 800;
-        letter-spacing: 0.08em;
-      }
       h1 {
-        margin: 14px 0 0;
-        font-size: clamp(30px, 8vw, 40px);
+        margin: 0;
+        font-size: clamp(26px, 8vw, 40px);
         line-height: 1.25;
         font-weight: 900;
         letter-spacing: 0.04em;
-      }
-      .lead {
-        margin: 18px 0 0;
-        font-size: 16.5px;
-        line-height: 1.85;
-        color: var(--ink-soft);
-      }
-      .lead strong { color: var(--ink); }
-      .farewell {
-        margin: 24px 0 0;
-        padding: 18px 18px 16px;
-        border-top: 1px solid var(--line);
-        font-size: 15px;
-        line-height: 1.85;
-        color: var(--ink-soft);
-      }
-      .sign {
-        margin: 22px 0 0;
-        font-size: 14px;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        color: var(--accent);
+        white-space: nowrap;
       }
       @media (max-width: 480px) {
         body { padding: 18px 14px calc(18px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
-        main { padding: 32px 22px 28px; border-radius: 20px; }
-        .lead { font-size: 15.5px; }
+        main { padding: 36px 22px; border-radius: 20px; }
       }
     </style>
   </head>
   <body>
     <main>
-      <!-- 搬遷紙箱與一株小芽：向生命樹道別的意象 -->
-      <svg class="art" viewBox="0 0 200 150" role="img" aria-label="封好的搬遷紙箱，旁邊有一株小芽">
-        <ellipse cx="100" cy="136" rx="72" ry="8" fill="var(--line)" opacity="0.7"/>
-        <!-- 紙箱 -->
-        <path d="M42 66 L100 50 L158 66 L158 128 L42 128 Z" fill="#c99a63"/>
-        <path d="M42 66 L100 82 L158 66 L100 50 Z" fill="#dcb07c"/>
-        <path d="M42 66 L100 82 L100 128 L42 128 Z" fill="#b88952"/>
-        <path d="M100 82 L158 66 L158 128 L100 128 Z" fill="#c99a63"/>
-        <path d="M92 53 L108 53 L108 79 L92 79 Z" fill="#a87a48" opacity="0.85" transform="skewY(0)"/>
-        <path d="M92 79 L108 79 L108 128 L92 128 Z" fill="#a87a48" opacity="0.55"/>
-        <!-- 箱上貼紙 -->
-        <rect x="118" y="92" width="28" height="20" rx="3" fill="#fff7ea" transform="rotate(-4 132 102)"/>
-        <path d="M123 99 h18 M123 105 h12" stroke="#c9a06a" stroke-width="2.4" stroke-linecap="round"/>
-        <!-- 小芽 -->
-        <path d="M100 50 C100 40 99 34 96 27" fill="none" stroke="#5d9a6a" stroke-width="3.5" stroke-linecap="round"/>
-        <path d="M96 30 C84 30 76 22 75 10 C88 10 96 17 96 30 Z" fill="#7ab887"/>
-        <path d="M97 26 C97 15 103 7 114 5 C115 17 108 25 97 26 Z" fill="#5d9a6a"/>
-        <!-- 星點 -->
-        <circle cx="34" cy="42" r="3" fill="var(--warm)"/>
-        <circle cx="168" cy="34" r="2.4" fill="var(--accent)"/>
-        <circle cx="156" cy="52" r="1.8" fill="var(--warm)"/>
-      </svg>
-
-      <p class="tag">搬遷公告</p>
       <h1>小聊聊已搬遷</h1>
-
-      <p class="lead">
-        本聊天室已<strong>停止開放</strong>，不再提供進入。<br />
-        感謝大家這段時間的使用與陪伴——<br />
-        一起聊天、打鬧、掛機澆水的日子，都收進紙箱裡好好保存了。
-      </p>
-
-      <p class="farewell">
-        房間中央的生命樹也一併告別，<br />
-        還有那些從果實裡孵出來的小妖獸們。<br />
-        謝謝你們陪牠們長大，後會有期。🌱
-      </p>
-
-      <p class="sign">— 小聊聊 —</p>
     </main>
   </body>
 </html>
