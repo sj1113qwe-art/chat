@@ -15,6 +15,8 @@
         --card: #ffffff;
         --ink: #2b2a3a;
         --line: #d9d6e8;
+        --accent: #5b4bc4;
+        --accent-ink: #ffffff;
         --shadow: 0 20px 50px rgba(52, 44, 92, 0.16);
       }
       @media (prefers-color-scheme: dark) {
@@ -23,6 +25,8 @@
           --card: #232133;
           --ink: #f1eefc;
           --line: #3a3754;
+          --accent: #8f80e8;
+          --accent-ink: #171622;
           --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
         }
       }
@@ -55,6 +59,29 @@
         letter-spacing: 0.04em;
         white-space: nowrap;
       }
+      .go {
+        display: inline-block;
+        margin-top: 26px;
+        padding: 13px 30px;
+        border-radius: 999px;
+        background: var(--accent);
+        color: var(--accent-ink);
+        font-size: 17px;
+        font-weight: 800;
+        letter-spacing: 0.06em;
+        text-decoration: none;
+      }
+      .go:hover, .go:focus-visible { filter: brightness(1.08); }
+      .url {
+        display: block;
+        margin-top: 16px;
+        color: var(--accent);
+        font-size: 15px;
+        font-weight: 600;
+        word-break: break-all;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
       @media (max-width: 480px) {
         body { padding: 18px 14px calc(18px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px))); }
         main { padding: 36px 22px; border-radius: 20px; }
@@ -64,6 +91,8 @@
   <body>
     <main>
       <h1>小聊聊已搬遷至新網站囉</h1>
+      <a class="go" href="https://jinchengwu666.github.io/chat/">前往新網站</a>
+      <a class="url" href="https://jinchengwu666.github.io/chat/">https://jinchengwu666.github.io/chat/</a>
     </main>
   </body>
 </html>
